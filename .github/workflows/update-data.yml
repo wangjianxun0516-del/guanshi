@@ -1,0 +1,34 @@
+name: 每日更新行情数据
+
+on:
+  schedule:
+    - cron: '45 7 * * 1-5'   # 北京时间每个工作日 15:45（收盘后）
+  workflow_dispatch:          # 也可以在 Actions 页面手动点 “Run workflow”
+  push:                       # 上传网站文件或本文件后自动运行一次
+    branches: [main]
+    paths: ['index.html', 'tools/**', '.github/workflows/update-data.yml']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: 读取全市场日K并生成数据
+        run: node tools/update_data.js
+      - name: 提交更新后的数据
+        run: |
+          git config user.name "guanshi-data-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/kinc.json data/fresh.json
+          if git diff --cached --quiet; then echo "数据没有变化"; else git commit -m "行情数据更新 $(TZ=Asia/Shanghai date +%F)" && git pull --rebase origin main && git push; fi
