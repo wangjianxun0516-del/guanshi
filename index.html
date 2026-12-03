@@ -98,6 +98,9 @@ fieldset.conds legend{padding:0 10px;font-weight:700;font-size:15px}
 .livebanner span{flex:1 1 420px}.livebanner.flash{animation:lbflash 1.2s ease 2}
 @keyframes lbflash{50%{background:#f3dfb0}}
 @media(max-width:640px){.scrtabs{grid-template-columns:1fr}}
+
+/* 神奇九转数字 */
+.chart .td{font-size:calc(10px * var(--k,1));font-weight:600;font-variant-numeric:tabular-nums}.chart .td.b{font-size:calc(13px * var(--k,1));font-weight:800}
 </style></head><body>
 <script>window.GS_EDITION='web';/* engine.js */
 /* 观势 v3 · 交易引擎：数据解码、技术指标、涨跌停/连板、野人哥体系信号、情绪周期 */
@@ -427,6 +430,21 @@ fieldset.conds legend{padding:0 10px;font-weight:700;font-size:15px}
   };
 
   // 情绪周期五阶段判定（按《野人哥交易实战笔记》下篇第二章标准）
+  // 神奇九转（TD Sequential 结构计数）：收盘价连续高于 4 日前收盘计“上涨九转”1→9（高九，提示见顶），
+  // 连续低于 4 日前收盘计“下跌九转”1→9（低九，提示见底）；条件中断即归零，数到 9 后重新计数。
+  // 完美九转：低九的第 8 或第 9 根最低价 ≤ 第 6、7 根最低价（高九反之）。
+  E.td9 = function (S) {
+    const n = S.c.length, up = new Int8Array(n), dn = new Int8Array(n), perf = new Uint8Array(n);
+    for (let i = 4; i < n; i++) {
+      if (S.c[i] > S.c[i - 4]) up[i] = up[i - 1] >= 9 ? 1 : up[i - 1] + 1;
+      if (S.c[i] < S.c[i - 4]) dn[i] = dn[i - 1] >= 9 ? 1 : dn[i - 1] + 1;
+      if (dn[i] === 9 && Math.min(S.l[i], S.l[i - 1]) <= Math.min(S.l[i - 3], S.l[i - 2])) perf[i] = 1;
+      if (up[i] === 9 && Math.max(S.h[i], S.h[i - 1]) >= Math.max(S.h[i - 3], S.h[i - 2])) perf[i] = 1;
+    }
+    // 最近一次九转信号
+    let last = null; for (let i = n - 1; i >= Math.max(4, n - 30); i--) if (up[i] === 9 || dn[i] === 9) { last = { i, type: dn[i] === 9 ? '低九' : '高九', perfect: !!perf[i], ago: n - 1 - i }; break; }
+    return { up, dn, perf, last, cur: { up: up[n - 1] || 0, dn: dn[n - 1] || 0 } };
+  };
   E.STAGES = {
     冰点: { pos: '0 或 ≤5%', act: '空仓观望，只盯首个有梯队的新题材首板做极轻仓试错', color: '#5b7fa6' },
     启动: { pos: '5%~10%', act: '轻仓试错模式内最先封板的先锋/潜在龙，不抢冷门无板块效应标的', color: '#c08a2b' },
@@ -1154,7 +1172,7 @@ fieldset.conds legend{padding:0 10px;font-weight:700;font-size:15px}
     const cw = (W - P.l - P.r) / idx.length, X = k => P.l + (k + 0.5) * cw;
     let lo = Infinity, hi = -Infinity; for (const i of idx) { lo = Math.min(lo, S.l[i]); hi = Math.max(hi, S.h[i]); }
     (o.overlays || []).forEach(ov => idx.forEach(i => { const v = ov.y[i]; if (isFinite(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); } }));
-    const pad = (hi - lo) * 0.06; lo -= pad; hi += pad; const Y = v => P.t + (1 - (v - lo) / (hi - lo)) * mainH;
+    const pad = (hi - lo) * (o.td ? 0.11 : 0.06); lo -= pad; hi += pad; const Y = v => P.t + (1 - (v - lo) / (hi - lo)) * mainH;
     let g = ''; const [, , tk] = nice(lo, hi, 5);
     for (const t of tk) { if (t < lo || t > hi) continue; g += `<line x1="${P.l}" x2="${W - P.r}" y1="${Y(t)}" y2="${Y(t)}" class="grid"/><text x="${W - P.r + 6}" y="${Y(t) + 3.5}" class="ax">${t.toFixed(t < 10 ? 2 : 1)}</text>`; }
     (o.zones || []).forEach(z => { g += `<rect x="${P.l}" y="${Y(z.hi)}" width="${W - P.l - P.r}" height="${Math.max(1, Y(z.lo) - Y(z.hi))}" fill="${z.color}" opacity="0.10"/>`; });
@@ -1166,7 +1184,16 @@ fieldset.conds legend{padding:0 10px;font-weight:700;font-size:15px}
     });
     (o.overlays || []).forEach(ov => { let d = '', st = false; idx.forEach((i, k) => { const v = ov.y[i]; if (!isFinite(v)) { st = false; return; } d += (st ? 'L' : 'M') + X(k).toFixed(1) + ' ' + Y(v).toFixed(1); st = true; }); g += `<path d="${d}" fill="none" stroke="${ov.color}" stroke-width="${ov.width || 1.2}" ${ov.dash ? `stroke-dasharray="${ov.dash}"` : ''}/>`; });
     (o.hlines || []).forEach(h => { if (h.y < lo || h.y > hi) return; g += `<line x1="${P.l}" x2="${W - P.r}" y1="${Y(h.y)}" y2="${Y(h.y)}" stroke="${h.color}" stroke-dasharray="5 3" stroke-width="1.2"/><text x="${W - P.r + 4}" y="${Y(h.y) + 3.5}" class="ax tag" fill="${h.color}">${esc(h.label || '')}</text>`; });
-    (o.marks || []).forEach(m => { const k = m.i - from; if (k < 0) return; const x = X(k); const yb = m.up ? Y(S.l[m.i]) + 12 : Y(S.h[m.i]) - 12; g += m.up ? `<path d="M${x} ${yb - 8}l-5 9h10z" fill="${m.color}"/>` : `<path d="M${x} ${yb + 8}l-5 -9h10z" fill="${m.color}"/>`; if (m.label) g += `<text x="${x}" y="${m.up ? yb + 11 : yb - 3}" class="ax" text-anchor="middle" fill="${m.color}">${esc(m.label)}</text>`; });
+    // 神奇九转数字：上涨计数在K线上方（红），下跌计数在下方（绿），第 9 根加粗；K线太密时只显示 7~9 或只显示 9
+    if (o.td) {
+      const minShow = cw >= 9 ? 1 : cw >= 5 ? 7 : 9;
+      idx.forEach((i, k) => {
+        const u = o.td.up[i], d = o.td.dn[i], x = X(k).toFixed(1);
+        if (u >= minShow) g += `<text x="${x}" y="${(Y(S.h[i]) - 4).toFixed(1)}" text-anchor="middle" class="td${u === 9 ? ' b' : ''}" fill="var(--up)">${u}${u === 9 && o.td.perf[i] ? '*' : ''}</text>`;
+        if (d >= minShow) g += `<text x="${x}" y="${(Y(S.l[i]) + (d === 9 ? 15 : 12)).toFixed(1)}" text-anchor="middle" class="td${d === 9 ? ' b' : ''}" fill="var(--down)">${d}${d === 9 && o.td.perf[i] ? '*' : ''}</text>`;
+      });
+    }
+    (o.marks || []).forEach(m => { const k = m.i - from; if (k < 0) return; const x = X(k); const off = o.td ? 26 : 12; const yb = m.up ? Y(S.l[m.i]) + off : Y(S.h[m.i]) - off; g += m.up ? `<path d="M${x} ${yb - 8}l-5 9h10z" fill="${m.color}"/>` : `<path d="M${x} ${yb + 8}l-5 -9h10z" fill="${m.color}"/>`; if (m.label) g += `<text x="${x}" y="${m.up ? yb + 11 : yb - 3}" class="ax" text-anchor="middle" fill="${m.color}">${esc(m.label)}</text>`; });
     // 成交量
     const vy0 = P.t + mainH + gap; let vmax = 0; idx.forEach(i => vmax = Math.max(vmax, S.v[i]));
     idx.forEach((i, k) => { const hgt = S.v[i] / vmax * (volH - 4); g += `<rect x="${X(k) - Math.max(1, cw * 0.7) / 2}" y="${vy0 + volH - hgt}" width="${Math.max(1, cw * 0.7)}" height="${hgt}" fill="${S.c[i] >= S.o[i] ? 'var(--up)' : 'var(--down)'}" opacity="0.55"/>`; });
@@ -1184,7 +1211,7 @@ fieldset.conds legend{padding:0 10px;font-weight:700;font-size:15px}
       g += `<text x="${P.l + 2}" y="${iy0 + 11}" class="ax">${esc(o.ind.name)}</text>`;
     }
     const step = Math.max(1, Math.ceil(idx.length / 7)); for (let k = 0; k < idx.length; k += step) g += `<text x="${X(k)}" y="${H - 6}" class="ax" text-anchor="middle">${S.d[idx[k]]}</text>`;
-    REG.set(id, { kind: 'kline', S, idx, X, cw, W, H, P, mainH, Y, overlays: o.overlays || [], ind: o.ind });
+    REG.set(id, { kind: 'kline', S, idx, X, cw, W, H, P, mainH, Y, overlays: o.overlays || [], ind: o.ind, td: o.td });
     return `<div class="chart kchart" data-cid="${id}"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="aspect-ratio:${W}/${H}">${g}<line class="xh" x1="0" x2="0" y1="${P.t}" y2="${H - 20}" style="display:none"/></svg><div class="tip" style="display:none"></div></div>`;
   };
 
@@ -1220,7 +1247,7 @@ fieldset.conds legend{padding:0 10px;font-weight:700;font-size:15px}
       } else {
         let k = Math.floor((sx - R.P.l) / R.cw); k = Math.max(0, Math.min(R.idx.length - 1, k)); const i = R.idx[k], S = R.S; xpos = R.X(k);
         const pc = i ? (S.c[i] / S.c[i - 1] - 1) * 100 : 0;
-        html = `<b>${S.d[i]}</b><div>开 ${S.o[i].toFixed(2)} 高 ${S.h[i].toFixed(2)}</div><div>低 ${S.l[i].toFixed(2)} 收 <span class="${pc >= 0 ? 'up' : 'down'}">${S.c[i].toFixed(2)} (${pc >= 0 ? '+' : ''}${pc.toFixed(2)}%)</span></div><div>量 ${dflt(S.v[i])}股</div>` + R.overlays.filter(x => x.name).map(ov => isFinite(ov.y[i]) ? `<div><i style="background:${ov.color}"></i>${C.esc(ov.name)} ${ov.y[i].toFixed(2)}</div>` : '').join('') + (R.ind ? R.ind.lines.map(l => isFinite(l.y[i]) ? `<div><i style="background:${l.color}"></i>${C.esc(l.name)} ${l.y[i].toFixed(2)}</div>` : '').join('') : '');
+        html = `<b>${S.d[i]}</b><div>开 ${S.o[i].toFixed(2)} 高 ${S.h[i].toFixed(2)}</div><div>低 ${S.l[i].toFixed(2)} 收 <span class="${pc >= 0 ? 'up' : 'down'}">${S.c[i].toFixed(2)} (${pc >= 0 ? '+' : ''}${pc.toFixed(2)}%)</span></div><div>量 ${dflt(S.v[i])}股</div>` + (R.td && (R.td.up[i] || R.td.dn[i]) ? `<div>九转：${R.td.up[i] ? '<span class="up">上涨第 ' + R.td.up[i] + ' 天' + (R.td.up[i] === 9 ? '（高九' + (R.td.perf[i] ? '·完美' : '') + '）' : '') + '</span>' : '<span class="down">下跌第 ' + R.td.dn[i] + ' 天' + (R.td.dn[i] === 9 ? '（低九' + (R.td.perf[i] ? '·完美' : '') + '）' : '') + '</span>'}</div>` : '') + R.overlays.filter(x => x.name).map(ov => isFinite(ov.y[i]) ? `<div><i style="background:${ov.color}"></i>${C.esc(ov.name)} ${ov.y[i].toFixed(2)}</div>` : '').join('') + (R.ind ? R.ind.lines.map(l => isFinite(l.y[i]) ? `<div><i style="background:${l.color}"></i>${C.esc(l.name)} ${l.y[i].toFixed(2)}</div>` : '').join('') : '');
       }
       xh.setAttribute('x1', xpos); xh.setAttribute('x2', xpos); xh.style.display = '';
       tip.innerHTML = html; tip.style.display = ''; const left = (xpos / R.W) * rc.width; tip.style.left = (left > rc.width * 0.6 ? left - tip.offsetWidth - 12 : left + 12) + 'px';
@@ -1772,13 +1799,14 @@ fieldset.conds legend{padding:0 10px;font-weight:700;font-size:15px}
   // ---------- 技术快照（最新一根日K；盘中含今日实时K线，成交量按交易时间折算全天） ----------
   G.techOf = function (S, m, Fl) {
     const n = S.c.length, i = n - 1; if (n < 2) return null;
-    const q = G.quote(m.code); let zt20 = 0;
+    const q = G.quote(m.code); let zt20 = 0; const T9 = E.td9(S);
     if (Fl && Fl.zt) for (let k = Math.max(0, n - 20); k < n; k++) if (Fl.zt[k]) zt20++;
     return {
       code: m.code, d: S.d[i], n, c: S.c[i], o: S.o[i], h: S.h[i], l: S.l[i], v: S.v[i], pv: S.v[i - 1],
       ma5: sma(S.c, 5, i), ma10: sma(S.c, 10, i), ma20: sma(S.c, 20, i), ma60: sma(S.c, 60, i),
       ma5p: sma(S.c, 5, i - 1), ma10p: sma(S.c, 10, i - 1), ma20p: sma(S.c, 20, i - 1), ma60p: sma(S.c, 60, i - 1),
-      pct: S.c[i] / S.c[i - 1] - 1, mcap: q.mcap, name: m.name, ind: m.ind, board: m.board, live: !!S.live, proj: S.proj || 1, zt20
+      pct: S.c[i] / S.c[i - 1] - 1, mcap: q.mcap, name: m.name, ind: m.ind, board: m.board, live: !!S.live, proj: S.proj || 1, zt20,
+      tdUp: T9.cur.up, tdDn: T9.cur.dn, td9: T9.last && T9.last.ago <= 2 ? T9.last.type : '', td9Perf: !!(T9.last && T9.last.ago <= 2 && T9.last.perfect)
     };
   };
 
@@ -1827,6 +1855,9 @@ fieldset.conds legend{padding:0 10px;font-weight:700;font-size:15px}
     { id: 'norisk', name: '没有风险信号', tag: '书中规则', desc: '不含出货、520 死叉、下跌趋势、该强不强、高位量价背离', f: (t, x) => { const r = x.row(t.code); return !!r && !r.riskList.length; } },
     { id: 'zt20', name: '近 20 日有涨停（股性活跃）', tag: '书中规则', desc: '最近 20 个交易日至少 1 次涨停（按各板块涨停幅度判定）', f: t => t.zt20 > 0 },
     { id: 'score70', name: '综合评分 ≥ 70', tag: '评分', desc: '按“综合评分”规则：主力阶段、20 日线趋势、量价、战法信号、盈亏比、风险', f: (t, x) => { const s = x.score(t.code); return !!s && s.score >= 70; } },
+    { id: 'td9low', name: '神奇九转·低九（近 3 日）', tag: '九转', desc: '收盘价连续 9 天低于 4 天前的收盘价（下跌九转数到 9），提示短线超跌、可能见底；需配合书中买点确认', f: t => t.td9 === '低九' },
+    { id: 'td9high', name: '神奇九转·高九（近 3 日）', tag: '九转', desc: '收盘价连续 9 天高于 4 天前的收盘价（上涨九转数到 9），提示短线涨幅过大、可能见顶', f: t => t.td9 === '高九' },
+    { id: 'td7', name: '下跌九转进行中（第 7~9 天）', tag: '九转', desc: '下跌九转已数到 7、8 或 9，接近或到达低九', f: t => t.tdDn >= 7 },
     { id: 'nonew', name: '剔除次新股', tag: '过滤', desc: '上市不足 60 个交易日的不匹配', f: t => t.n >= 60 }
   ];
   function topIndustries(k = 5) {
@@ -1863,7 +1894,7 @@ fieldset.conds legend{padding:0 10px;font-weight:700;font-size:15px}
       ${rows.slice(0, lim).map(({ c, q, s, r }) => `<tr class="click" data-stock="${c}"><td>${window.starBtn ? window.starBtn(c) : ''}</td><td><b>${esc(q.name || c)}</b><br><small class="muted">${c} · ${esc(q.ind || '')}</small></td>
         <td class="r num">${F.px(q.price)}</td><td class="r num ${F.cls((q.pct || 0) / 100)}">${ok(q.pct) ? F.pct(q.pct / 100) : '—'}</td><td class="r num">${ok(q.mcap) && q.mcap > 0 ? F.amt(q.mcap) : '—'}</td>
         <td class="r">${G.scoreBadge(s)}</td><td>${G.ratingTag(s)}</td><td>${r ? `${esc(r.stage || '')}<br><small class="muted">${esc((r.lvl || '') + (r.vp || ''))}</small>` : '—'}</td>
-        <td>${r ? r.sigList.map(x => `<span class="tag r">${esc(x)}</span>`).join('') + r.riskList.map(x => `<span class="tag d">${esc(x)}</span>`).join('') : ''}</td>
+        <td>${(() => { const t = G.tech && G.tech.get(c); return t && t.td9 ? `<span class="tag ${t.td9 === '低九' ? 'g' : 'd'}">${t.td9}${t.td9Perf ? '·完美' : ''}</span>` : ''; })()}${r ? r.sigList.map(x => `<span class="tag r">${esc(x)}</span>`).join('') + r.riskList.map(x => `<span class="tag d">${esc(x)}</span>`).join('') : ''}</td>
         <td class="r num">${r && ok(r.stop) ? F.px(r.stop) + `<br><small class="muted">${esc(r.stopName || '')}</small>` : '—'}</td><td class="r num">${r && ok(r.target) ? F.px(r.target) : '—'}</td><td class="r num">${r && ok(r.rr) ? r.rr.toFixed(1) : '—'}</td></tr>`).join('')}
       </table></div>${rows.length > lim ? `<p class="note">共 ${rows.length} 只，按当前排序显示前 ${lim} 只。</p>` : ''}`;
   }
@@ -1872,6 +1903,8 @@ fieldset.conds legend{padding:0 10px;font-weight:700;font-size:15px}
   // ---------- 系统筛选：综合评分 + 书中战法 ----------
   const SYS = [
     { id: 'buy', name: '★ 可买候选', desc: '综合评分 ≥ 70，20 日线向上，出现书中买点信号，盈亏比 ≥ 3 : 1，没有风险信号，非 ST，且当前情绪周期允许开新仓（退潮、高潮不开新仓；冰点、分歧只轻仓试错）。', codes: () => [...(G.liveRows || G.screenRows).keys()].filter(c => { const s = G.scoreOf(c); return s && s.rating.k === 'buy'; }) },
+    { id: 'td9low', name: '神奇九转·低九', tech: true, desc: '最近 3 个交易日内下跌九转数到 9（收盘价连续 9 天低于 4 天前收盘），提示短线超跌、可能见底。按书中纪律，还需 20 日线不向下并出现书中买点才考虑试错；* 完美九转 = 第 8 或 9 根的最低价不高于第 6、7 根。', codes: () => G.tech ? [...G.tech.values()].filter(t => t.td9 === '低九').map(t => t.code) : [] },
+    { id: 'td9high', name: '神奇九转·高九', tech: true, desc: '最近 3 个交易日内上涨九转数到 9（收盘价连续 9 天高于 4 天前收盘），提示短线涨幅过大、可能见顶，持仓者留意分批减仓。', codes: () => G.tech ? [...G.tech.values()].filter(t => t.td9 === '高九').map(t => t.code) : [] },
     { id: 'top', name: '综合评分 TOP 100', desc: '全市场按综合评分从高到低的前 100 只（不论是否满足开仓条件）。', codes: () => [...(G.liveRows || G.screenRows).keys()].map(c => [c, G.scoreOf(c)]).filter(x => x[1]).sort((a, b) => b[1].score - a[1].score).slice(0, 100).map(x => x[0]) }
   ];
   const sysRows = p => p.codes ? p.codes() : window.presetRows(p).map(r => r.code);
@@ -1892,8 +1925,9 @@ fieldset.conds legend{padding:0 10px;font-weight:700;font-size:15px}
     const body = el.querySelector('#scrBody');
     if (mode === 'sys') {
       const render = () => {
+        if (p.tech && !G.tech) { body.innerHTML = '<div class="loading"><span class="spin"></span>正在计算全部股票的九转计数（首次约需数秒）…</div>'; G.recomputeScreen(true).then(() => { if (G.page === 'screener') render(); }).catch(e => { body.innerHTML = `<div class="banner red">计算失败：${esc(e.message)}</div>`; }); return; }
         const codes = sysRows(p);
-        body.innerHTML = `<div class="panel">${all.map(x => `<a class="chip" href="#/screener/${x.id}" style="${x.id === p.id ? 'background:var(--ink);color:var(--bg);border-color:var(--ink)' : ''}">${x.name} <small>${x.codes ? x.codes().length : window.presetRows(x).length}</small></a>`).join('')}</div>
+        body.innerHTML = `<div class="panel">${all.map(x => `<a class="chip" href="#/screener/${x.id}" style="${x.id === p.id ? 'background:var(--ink);color:var(--bg);border-color:var(--ink)' : ''}">${x.name} <small>${x.tech && !G.tech ? '…' : x.codes ? x.codes().length : window.presetRows(x).length}</small></a>`).join('')}</div>
           <div class="banner gray"><b>${esc(p.name)}：</b>${p.desc}</div>${codes.length ? resultTable(codes) : '<div class="panel muted">当前没有满足条件的股票。</div>'}`;
         bindTable(body, render);
       };
@@ -2044,7 +2078,8 @@ fieldset.conds legend{padding:0 10px;font-weight:700;font-size:15px}
       const marks = [];
       if (KS.marks && KS.per === 'd') { const m5 = ma(5), m20 = ma(20); for (let i = 21; i < c.length; i++) { if (m5[i - 1] <= m20[i - 1] && m5[i] > m20[i]) marks.push({ i, up: true, color: 'var(--up)', label: '金' }); if (m5[i - 1] >= m20[i - 1] && m5[i] < m20[i]) marks.push({ i, up: false, color: 'var(--down)', label: '死' }); if (flags.zt[i]) marks.push({ i, up: false, color: 'var(--gold2)', label: flags.lb[i] > 1 ? flags.lb[i] + '板' : '停' }); } }
       const v5 = E.sma(S.v, 5);
-      box.querySelector('#kc').innerHTML = C.kline(S, { range: KS.range === 0 ? S.c.length : KS.range, overlays: ov, ind, marks, volOverlays: [{ y: v5, color: 'var(--c6)' }] }) + `<div class="legend" style="margin-top:4px">${ov.map(o => `<span><i style="background:${o.color}"></i>${o.name}</span>`).join('')}${KS.marks ? '<span>▲金 / ▼死 = 5日线与20日线交叉（520）；“停/N板”=涨停</span>' : ''}</div>`;
+      const td = KS.td !== false ? E.td9(S) : null;
+      box.querySelector('#kc').innerHTML = C.kline(S, { range: KS.range === 0 ? S.c.length : KS.range, overlays: ov, ind, marks, td, volOverlays: [{ y: v5, color: 'var(--c6)' }] }) + `<div class="legend" style="margin-top:4px">${ov.map(o => `<span><i style="background:${o.color}"></i>${o.name}</span>`).join('')}${KS.marks ? '<span>▲金 / ▼死 = 5日线与20日线交叉（520）；“停/N板”=涨停</span>' : ''}${td ? '<span>数字 = 神奇九转：<b class="up">红色在上</b>为上涨计数，数到 9 为高九（提示见顶）；<b class="down">绿色在下</b>为下跌计数，数到 9 为低九（提示见底）；* = 完美九转</span>' : ''}</div>`;
     };
     const S = S0, n = S.c.length - 1, ret = k => n >= k ? S.c[n] / S.c[n - k] - 1 : NaN;
     const hi250 = E.maxIn(S.h, n - 249, n), lo250 = E.minIn(S.l, n - 249, n);
@@ -2054,7 +2089,7 @@ fieldset.conds legend{padding:0 10px;font-weight:700;font-size:15px}
         <span style="display:${KS.per === 't' ? 'none' : 'contents'}"><div class="seg">${[[60, '60'], [120, '120'], [250, '250'], [0, '全部']].map(([k, t]) => `<button data-rg="${k}" class="${KS.range === k ? 'on' : ''}">${t}</button>`).join('')}</div>
         <span class="muted" style="font-size:12px">主图</span>${['ma5', 'ma10', 'ma20', 'ma30', 'ma60', 'ma75', 'boll'].map(k => `<label style="font-size:12.5px"><input type="checkbox" data-ma="${k}" ${KS.ma.includes(k) ? 'checked' : ''}> ${k === 'ma75' ? '75A' : k.toUpperCase()}</label>`).join('')}
         <span class="muted" style="font-size:12px">副图</span><div class="seg">${['MACD', 'KDJ', 'CCI', 'OBV', 'RSI'].map(k => `<button data-ind="${k}" class="${KS.ind === k ? 'on' : ''}">${k}</button>`).join('')}</div>
-        <label style="font-size:12.5px"><input type="checkbox" id="mk" ${KS.marks ? 'checked' : ''}> 信号标记</label></span>
+        <label style="font-size:12.5px"><input type="checkbox" id="mk" ${KS.marks ? 'checked' : ''}> 信号标记</label><label style="font-size:12.5px"><input type="checkbox" id="td9" ${KS.td !== false ? 'checked' : ''}> 九转</label></span>
       </div><div id="kc"></div></div>
       <div class="grid g2" style="margin-top:14px">
         <div class="panel"><h3>区间涨跌</h3><div class="grid g4">${[['1日', 1], ['5日', 5], ['1月', 21], ['3月', 63], ['6月', 126], ['1年', 250], ['全部', n]].map(([t, k]) => `<div class="tile"><span>${t}</span><b>${pctHtml(ret(k))}</b></div>`).join('')}</div></div>
@@ -2066,6 +2101,7 @@ fieldset.conds legend{padding:0 10px;font-weight:700;font-size:15px}
     box.querySelectorAll('[data-ind]').forEach(b => b.onclick = () => { KS.ind = b.dataset.ind; saveLS('gs3.kopt', KS); renderQuote(box, S0, code, q, flags); });
     box.querySelectorAll('[data-ma]').forEach(b => b.onchange = () => { const k = b.dataset.ma; KS.ma = b.checked ? [...KS.ma, k] : KS.ma.filter(x => x !== k); saveLS('gs3.kopt', KS); draw(); });
     box.querySelector('#mk').onchange = e => { KS.marks = e.target.checked; saveLS('gs3.kopt', KS); draw(); };
+    box.querySelector('#td9').onchange = e => { KS.td = e.target.checked; saveLS('gs3.kopt', KS); draw(); };
     draw();
   }
 
@@ -2094,7 +2130,10 @@ fieldset.conds legend{padding:0 10px;font-weight:700;font-size:15px}
       ['仓位符合试错→确认递进？没有满仓梭哈？', true, `建议首笔 ≤ ${F.pctU(Math.min(cap, 0.1), 0)}，确认后再加至上限 ${F.pctU(Math.min(cap, 0.5), 0)}`],
       ['若错了我能止损且接受吗？', null, '需要你本人确认（勾选后记入交易日志）']
     ];
-    box.innerHTML = `${G.scorePanel ? G.scorePanel(code) : ''}${S.proj > 1 ? `<div class="note" style="margin:0 0 8px">盘中诊断：今日K线未收盘，量价判断用的今日成交量已按交易时间折算为全天（×${S.proj.toFixed(1)}）；收盘后以实际成交量为准。</div>` : ''}
+    const T9 = E.td9(S), t9c = T9.cur, t9l = T9.last;
+    const t9html = `<div class="panel" style="margin-bottom:12px"><h3 style="margin-top:0">神奇九转</h3><p>${t9c.dn ? `当前处于<b class="down">下跌九转第 ${t9c.dn} 天</b>${t9c.dn >= 7 ? '，接近低九' : ''}` : t9c.up ? `当前处于<b class="up">上涨九转第 ${t9c.up} 天</b>${t9c.up >= 7 ? '，接近高九' : ''}` : '当前没有九转计数'}${t9l ? `；最近一次 <b>${t9l.type}${t9l.perfect ? '（完美九转）' : ''}</b> 出现在 ${esc(S.d[t9l.i])}${t9l.ago ? '（' + t9l.ago + ' 个交易日前）' : '（今天）'}` : '；近 30 个交易日没有出现低九或高九'}。</p>
+      <p class="note">九转只作短线择时参考：${t9l && t9l.type === '低九' && t9l.ago <= 3 ? '低九提示超跌可能止跌，但书中纪律是“20 日线向下任何买点无效”，还需配合涨停缩量回踩、B 点、地量倍量等书中买点信号确认，并按防守位止损。' : t9l && t9l.type === '高九' && t9l.ago <= 3 ? '高九提示短线涨幅过大可能见顶，持仓者可按书中“去弱留强、分批减仓”处理，跌破防守位离场。' : '低九提示可能见底、高九提示可能见顶，都需要配合书中的买卖点和 20 日线方向，不单独作为买卖依据。'}</p></div>`;
+    box.innerHTML = `${G.scorePanel ? G.scorePanel(code) : ''}${t9html}${S.proj > 1 ? `<div class="note" style="margin:0 0 8px">盘中诊断：今日K线未收盘，量价判断用的今日成交量已按交易时间折算为全天（×${S.proj.toFixed(1)}）；收盘后以实际成交量为准。</div>` : ''}
     <div class="banner ${inMode && stageOk ? 'green' : !inMode ? 'gray' : 'red'}"><b>${inMode ? (stageOk ? '模式内机会，周期允许' : '模式内信号，但周期不允许开新仓') : '无模式内买点'}</b>：${inMode ? A.sigs.join('、') : '模式外的机会即便涨上天也视为诱饵而放弃'}。${A.risks.length ? ' 风险：' + A.risks.join('、') + '。' : ''}</div>
     <div class="grid g3">
       <div class="panel"><h3>主力四阶段</h3><div style="font-size:22px;font-weight:800">${A.stage}</div><p class="note">${A.stageWhy.map(esc).join('；')}</p><p class="note">同样的K线组合在不同阶段意义完全相反：建仓末期突破试错，洗盘结束低吸，主升锁仓沿均线拿，出货期分批清仓。</p></div>
