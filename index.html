@@ -101,6 +101,15 @@ fieldset.conds legend{padding:0 10px;font-weight:700;font-size:15px}
 
 /* 神奇九转数字 */
 .chart .td{font-size:calc(10px * var(--k,1));font-weight:600;font-variant-numeric:tabular-nums}.chart .td.b{font-size:calc(13px * var(--k,1));font-weight:800}
+
+.s12n{font-size:18px;font-weight:800;margin-right:4px}
+.s12c small.tag{margin-left:2px}
+.iconbtn.s12x{padding:1px 8px;font-size:11.5px;margin-top:3px}
+tr.s12row>td{background:var(--soft, rgba(127,127,127,.06));padding:8px 10px}
+.s12t td{vertical-align:top}
+.s12bar{height:8px;border-radius:4px;background:rgba(127,127,127,.18);overflow:hidden;margin-top:5px}
+.s12bar i{display:block;height:100%;background:var(--gold, #c9a45c);border-radius:4px}
+.s12rules summary{cursor:pointer}
 </style></head><body>
 <script>window.GS_EDITION='web';/* engine.js */
 /* 观势 v3 · 交易引擎：数据解码、技术指标、涨跌停/连板、野人哥体系信号、情绪周期 */
@@ -1441,7 +1450,7 @@ window.T1_MODEL = {"v":1,"trained":"2025-08-01~2026-08-05","feats":["今日涨�
         if (++k % 300 === 0) await new Promise(res => setTimeout(res, 0));
       }
       const cover = KStore.syncedCount(L) / Math.max(1, G.list.length), at = new Date(Date.now() + 8 * 3600e3).toISOString().slice(11, 16);
-      G.liveRows = rows; G.tech = tech; G._rcVer = ver; if (G.t1Finalize) { try { G.t1Finalize(); } catch (e) { console.warn('t1', e); } } G.techInfo = { asOf, cover, at, L, live: live > rows.size / 2, n: rows.size };
+      G.liveRows = rows; G.tech = tech; G._rcVer = ver; if (G.t1Finalize) { try { G.t1Finalize(); } catch (e) { console.warn('t1', e); } } if (G.s12Compute) { try { G.s12Compute(); } catch (e) { console.warn('s12', e); } } G.techInfo = { asOf, cover, at, L, live: live > rows.size / 2, n: rows.size };
       if (cover >= 0.9 && rows.size > 100) { G.screenRows = rows; G.screenLive = { asOf, live: live > rows.size / 2, at, n: rows.size, cover }; }
       return true;
     })();
@@ -1861,6 +1870,7 @@ window.T1_MODEL = {"v":1,"trained":"2025-08-01~2026-08-05","feats":["今日涨�
       ma5p: sma(S.c, 5, i - 1), ma10p: sma(S.c, 10, i - 1), ma20p: sma(S.c, 20, i - 1), ma60p: sma(S.c, 60, i - 1),
       pct: S.c[i] / S.c[i - 1] - 1, mcap: q.mcap, name: m.name, ind: m.ind, board: m.board, live: !!S.live, proj: S.proj || 1, zt20,
       tdUp: T9.cur.up, tdDn: T9.cur.dn, td9: T9.last && T9.last.ago <= 2 ? T9.last.type : '', td9Perf: !!(T9.last && T9.last.ago <= 2 && T9.last.perfect),
+      s12: G.s12Feat ? (() => { try { return G.s12Feat(S, m, Fl); } catch { return null; } })() : null,
       zt: Fl && Fl.zt ? !!Fl.zt[i] : false, ztPrev: Fl && Fl.zt ? !!Fl.zt[i - 1] : false, lb: Fl && Fl.lb ? Fl.lb[i] : 0, yz: Fl && Fl.yz ? !!Fl.yz[i] : false, vr5: (() => { let a = 0, k = 0; for (let j = Math.max(0, i - 5); j < i; j++) if (S.v[j] > 0) { a += S.v[j]; k++; } return k ? S.v[i] / (a / k) : NaN; })(), t1f
     };
   };
@@ -1941,6 +1951,8 @@ window.T1_MODEL = {"v":1,"trained":"2025-08-01~2026-08-05","feats":["今日涨�
     { id: 'td9low', name: '神奇九转·低九（近 3 日）', tag: '九转', desc: '收盘价连续 9 天低于 4 天前的收盘价（下跌九转数到 9），提示短线超跌、可能见底；需配合书中买点确认', f: t => t.td9 === '低九' },
     { id: 'td9high', name: '神奇九转·高九（近 3 日）', tag: '九转', desc: '收盘价连续 9 天高于 4 天前的收盘价（上涨九转数到 9），提示短线涨幅过大、可能见顶', f: t => t.td9 === '高九' },
     { id: 'td7', name: '下跌九转进行中（第 7~9 天）', tag: '九转', desc: '下跌九转已数到 7、8 或 9，接近或到达低九', f: t => t.tdDn >= 7 },
+    { id: 's12_70', name: 'T+1 十二项评分 ≥ 70', tag: '评分', desc: '12 项评分（主力资金、量能、趋势、竞价、盘口、形态、板块、相对强弱、题材、筹码、尾盘、风险）合计不低于 70 分，且未被淘汰', f: t => { const z = G.s12 && G.s12.get(t.code); return !!z && !z.excl.length && z.total >= 70; } },
+    { id: 's12_60', name: 'T+1 十二项评分 ≥ 60', tag: '评分', desc: '12 项评分合计不低于 60 分，且未被淘汰', f: t => { const z = G.s12 && G.s12.get(t.code); return !!z && !z.excl.length && z.total >= 60; } },
     { id: 'uptrend', name: '今日上涨趋势', tag: 'T+1', desc: '今天收涨、收盘不低于 5 日线、5/10/20 日均线多头排列', f: t => t.pct > 0 && t.c >= t.ma5 && t.ma5 > t.ma10 && t.ma10 > t.ma20 },
     { id: 'notzt', name: '今日未涨停（可买入）', tag: 'T+1', desc: '剔除今天收盘封在涨停的股票（这类股票往往买不进）', f: t => !t.zt },
     { id: 't1up10', name: 'T+1 次日上涨概率排名前 10%', tag: 'T+1', desc: '在同类股票（今日未涨停 / 今日涨停分开比较）中，模型给出的明天收涨概率排名前 10%（历史统计，不保证）', f: t => { const z = G.t1 && G.t1.get(t.code); return !!z && z.ru <= 0.1; } },
@@ -1974,19 +1986,23 @@ window.T1_MODEL = {"v":1,"trained":"2025-08-01~2026-08-05","feats":["今日涨�
   function resultTable(codes, opt = {}) {
     const rows = codes.map(c => { const q = G.quote(c), s = G.scoreOf(c); return { c, q, s, r: s && s.row }; });
     const t1 = c => (G.t1 && G.t1.get(c)) || null;
-    const key = { score: x => x.s ? x.s.score : -1, pct: x => ok(x.q.pct) ? x.q.pct : -99, mcap: x => ok(x.q.mcap) ? x.q.mcap : -1, rr: x => x.r && ok(x.r.rr) ? x.r.rr : -1, pu: x => t1(x.c) ? t1(x.c).pm : -1, pz: x => t1(x.c) ? t1(x.c).pz : -1 }[SS.sort] || (x => 0);
+    const key = { score: x => x.s ? x.s.score : -1, pct: x => ok(x.q.pct) ? x.q.pct : -99, mcap: x => ok(x.q.mcap) ? x.q.mcap : -1, rr: x => x.r && ok(x.r.rr) ? x.r.rr : -1, pu: x => t1(x.c) ? t1(x.c).pm : -1, s12: x => { const z = G.s12 && G.s12.get(x.c); return z ? z.total - (z.excl.length ? 1000 : 0) : -9999; }, pz: x => t1(x.c) ? t1(x.c).pz : -1 }[SS.sort] || (x => 0);
     rows.sort((a, b) => SS.asc ? key(a) - key(b) : key(b) - key(a));
     const th = (k, t) => `<th class="r"><button class="iconbtn" style="padding:2px 8px;${SS.sort === k ? 'border-color:var(--gold)' : ''}" data-ssort="${k}">${t}${SS.sort === k ? (SS.asc ? '↑' : '↓') : ''}</button></th>`;
     const lim = opt.limit || 300;
-    return `<div class="tscroll"><table class="t"><tr><th></th><th>名称</th><th class="r">现价</th>${th('pct', '涨跌')}${th('mcap', '总市值')}${th('score', '综合评分')}${G.t1 && G.t1.size ? th('pu', '次日上涨') + th('pz', '次日涨停') : ''}<th>评级</th><th>主力阶段 / 量价</th><th>信号</th><th class="r">防守位</th><th class="r">目标</th>${th('rr', '盈亏比')}</tr>
+    return `<div class="tscroll"><table class="t"><tr><th></th><th>名称</th><th class="r">现价</th>${th('pct', '涨跌')}${th('mcap', '总市值')}${G.s12 ? th('s12', 'T+1 评分') : ''}${th('score', '战法评分')}${G.t1 && G.t1.size ? th('pu', '次日上涨') + th('pz', '次日涨停') : ''}<th>评级</th><th>主力阶段 / 量价</th><th>信号</th><th class="r">防守位</th><th class="r">目标</th>${th('rr', '盈亏比')}</tr>
       ${rows.slice(0, lim).map(({ c, q, s, r }) => `<tr class="click" data-stock="${c}"><td>${window.starBtn ? window.starBtn(c) : ''}</td><td><b>${esc(q.name || c)}</b><br><small class="muted">${c} · ${esc(q.ind || '')}</small></td>
         <td class="r num">${F.px(q.price)}</td><td class="r num ${F.cls((q.pct || 0) / 100)}">${ok(q.pct) ? F.pct(q.pct / 100) : '—'}</td><td class="r num">${ok(q.mcap) && q.mcap > 0 ? F.amt(q.mcap) : '—'}</td>
-        <td class="r">${G.scoreBadge(s)}</td>${G.t1 && G.t1.size ? (() => { const z = t1(c); return z ? `<td class="r num"><b class="${z.ru <= 0.05 ? 'up' : ''}">${(z.pu * 100).toFixed(0)}%</b><br><small class="muted">${G.t1Rank(z.ru)}</small></td><td class="r num"><b class="${z.pz >= 0.1 ? 'up' : ''}">${(z.pz * 100).toFixed(z.pz < 0.1 ? 1 : 0)}%</b>${(() => { const t = G.tech && G.tech.get(c); return t && t.zt ? `<br><small class="muted">${t.yz ? '一字·难买' : (t.lb > 1 ? t.lb + '连板' : '今日涨停')}</small>` : ''; })()}</td>` : '<td class="r muted">—</td><td class="r muted">—</td>'; })() : ''}<td>${G.ratingTag(s)}</td><td>${r ? `${esc(r.stage || '')}<br><small class="muted">${esc((r.lvl || '') + (r.vp || ''))}</small>` : '—'}</td>
+        ${G.s12 ? `<td class="r s12c">${G.s12Cell(c)}</td>` : ''}<td class="r">${G.scoreBadge(s)}</td>${G.t1 && G.t1.size ? (() => { const z = t1(c); return z ? `<td class="r num"><b class="${z.ru <= 0.05 ? 'up' : ''}">${(z.pu * 100).toFixed(0)}%</b><br><small class="muted">${G.t1Rank(z.ru)}</small></td><td class="r num"><b class="${z.pz >= 0.1 ? 'up' : ''}">${(z.pz * 100).toFixed(z.pz < 0.1 ? 1 : 0)}%</b>${(() => { const t = G.tech && G.tech.get(c); return t && t.zt ? `<br><small class="muted">${t.yz ? '一字·难买' : (t.lb > 1 ? t.lb + '连板' : '今日涨停')}</small>` : ''; })()}</td>` : '<td class="r muted">—</td><td class="r muted">—</td>'; })() : ''}<td>${G.ratingTag(s)}</td><td>${r ? `${esc(r.stage || '')}<br><small class="muted">${esc((r.lvl || '') + (r.vp || ''))}</small>` : '—'}</td>
         <td>${(() => { const t = G.tech && G.tech.get(c); return t && t.td9 ? `<span class="tag ${t.td9 === '低九' ? 'g' : 'd'}">${t.td9}${t.td9Perf ? '·完美' : ''}</span>` : ''; })()}${r ? r.sigList.map(x => `<span class="tag r">${esc(x)}</span>`).join('') + r.riskList.map(x => `<span class="tag d">${esc(x)}</span>`).join('') : ''}</td>
-        <td class="r num">${r && ok(r.stop) ? F.px(r.stop) + `<br><small class="muted">${esc(r.stopName || '')}</small>` : '—'}</td><td class="r num">${r && ok(r.target) ? F.px(r.target) : '—'}</td><td class="r num">${r && ok(r.rr) ? r.rr.toFixed(1) : '—'}</td></tr>`).join('')}
+        <td class="r num">${r && ok(r.stop) ? F.px(r.stop) + `<br><small class="muted">${esc(r.stopName || '')}</small>` : '—'}</td><td class="r num">${r && ok(r.target) ? F.px(r.target) : '—'}</td><td class="r num">${r && ok(r.rr) ? r.rr.toFixed(1) : '—'}</td></tr>${G.s12 && S12OPEN.has(c) ? `<tr class="s12row"><td colspan="20">${G.s12Detail(c)}</td></tr>` : ''}`).join('')}
       </table></div>${rows.length > lim ? `<p class="note">共 ${rows.length} 只，按当前排序显示前 ${lim} 只。</p>` : ''}`;
   }
-  const bindTable = (el, rerender) => el.querySelectorAll('[data-ssort]').forEach(b => b.onclick = e => { e.stopPropagation(); const k = b.dataset.ssort; if (SS.sort === k) SS.asc = !SS.asc; else { SS.sort = k; SS.asc = false; } rerender(); });
+  const S12OPEN = new Set();
+  const bindTable = (el, rerender) => {
+    el.querySelectorAll('[data-ssort]').forEach(b => b.onclick = e => { e.stopPropagation(); const k = b.dataset.ssort; if (SS.sort === k) SS.asc = !SS.asc; else { SS.sort = k; SS.asc = false; } rerender(); });
+    el.querySelectorAll('[data-s12x]').forEach(b => b.onclick = e => { e.stopPropagation(); e.preventDefault(); const c = b.dataset.s12x; S12OPEN.has(c) ? S12OPEN.delete(c) : S12OPEN.add(c); rerender(); });
+  };
 
   // ---------- 系统筛选：综合评分 + 书中战法 ----------
   const T1M = () => window.T1_MODEL, T1BT = k => T1M() && T1M().bt && T1M().bt[k];
@@ -1998,7 +2014,9 @@ window.T1_MODEL = {"v":1,"trained":"2025-08-01~2026-08-05","feats":["今日涨�
     { id: 't1promo', name: 'T+1 连板晋级', tech: true, t1: 'pz', bt: 'promo', desc: '今天涨停的股票，按“明天继续涨停（晋级）概率”排序。书中：主升期围绕主线真龙做首分歧低吸/弱转强；一字板与封死的涨停往往买不进。', codes: t1list(t => t.zt, 'pz', 30) },
     { id: 't1pot', name: 'T+1 冲板潜力', tech: true, t1: 'pz', bt: 'ztpot', desc: '今天未涨停的股票，按“明天涨停概率”排序取前 50 只。涨停概率高的往往波动也大，历史上这类股票次日下跌的也不少，务必带好防守位。', codes: t1list(t => !t.zt, 'pz', 50) }
   ];
+  const S12 = { id: 's12', name: '★ T+1 十二项评分', s12: true, desc: '按“主力资金承接、量能、趋势、集合竞价、盘口、K线形态、板块、相对强弱、题材关注、筹码、尾盘、风险”12 项打分（满分 100），淘汰 ST / 退市风险、流动性不足和停牌股，列出得分最高的 50 只。点“明细”看每一项得了几分、依据是什么。', codes: () => !G.s12 ? [] : [...G.s12.values()].filter(x => !x.excl.length).sort((a, b) => b.total - a.total).slice(0, 50).map(x => x.code) };
   const SYS = [
+    S12,
     ...T1,
     { id: 'buy', name: '★ 可买候选', desc: '综合评分 ≥ 70，20 日线向上，出现书中买点信号，盈亏比 ≥ 3 : 1，没有风险信号，非 ST，且当前情绪周期允许开新仓（退潮、高潮不开新仓；冰点、分歧只轻仓试错）。', codes: () => [...(G.liveRows || G.screenRows).keys()].filter(c => { const s = G.scoreOf(c); return s && s.rating.k === 'buy'; }) },
     { id: 'td9low', name: '神奇九转·低九', tech: true, desc: '最近 3 个交易日内下跌九转数到 9（收盘价连续 9 天低于 4 天前收盘），提示短线超跌、可能见底。按书中纪律，还需 20 日线不向下并出现书中买点才考虑试错；* 完美九转 = 第 8 或 9 根的最低价不高于第 6、7 根。', codes: () => G.tech ? [...G.tech.values()].filter(t => t.td9 === '低九').map(t => t.code) : [] },
@@ -2024,16 +2042,33 @@ window.T1_MODEL = {"v":1,"trained":"2025-08-01~2026-08-05","feats":["今日涨�
     if (mode === 'sys') {
       const render = () => {
         if (p.tech && !G.tech) { body.innerHTML = `<div class="loading"><span class="spin"></span>正在计算全部股票的${p.t1 ? ' T+1 次日概率' : '九转计数'}（首次约需数秒）…</div>`; G.recomputeScreen(true).then(() => { if (G.page === 'screener') render(); }).catch(e => { body.innerHTML = `<div class="banner red">计算失败：${esc(e.message)}</div>`; }); return; }
+        if (p.s12) {
+          if (!render.s12Started) {
+            render.s12Started = true;
+            body.innerHTML = '<div class="loading"><span class="spin"></span><span id="s12prog">正在计算 12 项评分…</span></div>';
+            G.s12Ensure({ onProg: m => { const x = document.getElementById('s12prog'); if (x) x.textContent = m; } }).then(() => { if (G.page === 'screener') render(); }).catch(e => { body.innerHTML = `<div class="banner red">评分计算失败：${esc(e.message)}</div>`; });
+            return;
+          }
+          if (!G.s12) { body.innerHTML = '<div class="loading"><span class="spin"></span>正在计算 12 项评分…</div>'; return; }
+        }
+        if (p.s12 && render.lastP !== p.id) { SS.sort = 's12'; SS.asc = false; }
         if (p.t1 && render.lastP !== p.id) { SS.sort = p.t1; SS.asc = false; } render.lastP = p.id;
         const codes = sysRows(p), bt = p.bt && T1BT(p.bt), cx = G.t1Ctx;
+        const sx = G.s12Ctx, phTxt = { live: '盘中实时（尾盘项 14:30 后更新，竞价项用今日 9:25 竞价）', post: '收盘后（集合竞价项明早 9:25 自动更新，现按中性分）', pre: '集合竞价阶段（日K用上一交易日，竞价项已用今日 9:25 竞价）', none: '快照数据（没有实时报价、资金流，相关项按中性分）' };
+        const s12box = p.s12 && sx ? `<div class="panel" style="margin-bottom:10px"><b>评分时点：</b>${sx.D} · ${phTxt[sx.phase] || ''}${sx.qTime ? ' · 报价 ' + esc(sx.qTime) : ''}
+            <br><b>主力资金：</b>${sx.flowAligned ? '已读取（新浪个股资金流，' + new Date(sx.flowAt + 8 * 3600e3).toISOString().slice(11, 16) + '）' : G.s12FlowErr ? '读取失败（' + esc(G.s12FlowErr) + '），该项按中性分' : '暂无，该项按中性分'}
+            <button class="iconbtn" id="s12re" style="margin-left:8px">⟳ 重新计算</button></div>${G.s12Rules()}` : '';
         const t1box = p.t1 ? `<div class="panel" style="margin-bottom:10px">${cx ? `<b>预测依据：</b>${cx.d} 的日K${cx.live ? '（盘中实时，成交量按交易时间折算全天；收盘后结果最准）' : '（收盘数据）'} · 当天市场平均涨幅 ${F.pct(cx.ew)} · 涨停 ${cx.ztN} 家 · 昨日涨停今日晋级率 ${(cx.promo * 100).toFixed(0)}%` : ''}
             ${bt ? `<div style="margin-top:8px"><b>次日上涨概率</b> = 历史上当天排名处在同一位置的股票（涨停股与未涨停股分开排），次日实际收涨的比例；<b>次日涨停概率</b>由模型直接给出。<br><b>历史检验</b>（样本外 ${T1M().bt.from} ~ ${T1M().bt.to}，${T1M().bt.days} 个交易日，每天取前 ${bt.k} 只）：次日收涨 <b class="up">${(bt.up * 100).toFixed(1)}%</b>（同类股票平均 ${(bt.base_up * 100).toFixed(1)}%）· 次日涨停 <b class="up">${(bt.zt * 100).toFixed(1)}%</b>（平均 ${(bt.base_zt * 100).toFixed(1)}%）· 次日最高价平均高出今收 ${F.pct(bt.hi)}（平均 ${F.pct(bt.base_hi)}）· 次日收盘平均 ${F.pct(bt.ret)}（平均 ${F.pct(bt.base_ret)}）${p.bt === 'promo' && T1BT('promo_buyable') ? `<br><small class="muted">只看非一字涨停（能买进的）：次日涨停 ${(T1BT('promo_buyable').zt * 100).toFixed(1)}%（平均 ${(T1BT('promo_buyable').base_zt * 100).toFixed(1)}%），次日收盘平均 ${F.pct(T1BT('promo_buyable').ret)}。</small>` : ''}</div>` : ''}
             <p class="note" style="margin:8px 0 0">概率由历史日K离线训练的模型给出（模型：${esc(T1M() ? T1M().trained : '')}；次日上涨用梯度提升树，次日涨停用逻辑回归，并按最近行情校准），只说明“历史上同类走势的统计结果”，不保证明天的走势，不构成投资建议。T+1 当天买入次日才能卖，请按个股诊断里的防守位设止损；书中纪律：退潮期空仓、高潮期不追高。</p></div>` : '';
         body.innerHTML = `<div class="panel">${all.map(x => `<a class="chip" href="#/screener/${x.id}" style="${x.id === p.id ? 'background:var(--ink);color:var(--bg);border-color:var(--ink)' : ''}">${x.name} <small>${x.tech && !G.tech ? '…' : x.codes ? x.codes().length : window.presetRows(x).length}</small></a>`).join('')}</div>
-          <div class="banner gray"><b>${esc(p.name)}：</b>${p.desc}</div>${t1box}${codes.length ? resultTable(codes) : '<div class="panel muted">当前没有满足条件的股票。</div>'}`;
+          <div class="banner gray"><b>${esc(p.name)}：</b>${p.desc}</div>${s12box}${t1box}${codes.length ? resultTable(codes) : '<div class="panel muted">当前没有满足条件的股票。</div>'}`;
         bindTable(body, render);
+        const re = body.querySelector('#s12re'); if (re) re.onclick = () => { re.disabled = true; re.textContent = '计算中…'; G.s12Det.clear(); G.flowAt = 0; render.s12Started = false; render(); };
       };
       render();
+      // 十二项评分页：交易时段每 5 分钟自动重算一次
+      if (p && p.s12) { clearInterval(G._s12Timer); G._s12Timer = setInterval(() => { if (G.page !== 'screener' || !location.hash.includes('/screener/s12') && !(location.hash === '#/screener' || location.hash === '#/screener/')) { clearInterval(G._s12Timer); return; } const d = new Date(Date.now() + 8 * 3600e3), m = d.getUTCHours() * 60 + d.getUTCMinutes(), w = d.getUTCDay(); if (w < 1 || w > 5 || m < 565 || m > 905) return; G.s12Ensure().then(() => { if (G.page === 'screener') render(); }).catch(() => { }); }, 5 * 60e3); }
     } else {
       const renderForm = () => {
         body.innerHTML = `<p class="note" style="text-align:center;max-width:860px;margin:4px auto 14px">勾选下面的条件，按“并且”取交集，只列同时满足的股票。条件对全部 ${G.list.length} 只股票逐一计算，${G.edition === 'public' ? '数据为本页最近一次更新的日K' : '数据为最新日K加今日实时K线，行情刷新后结果自动更新'}。单项匹配不等于可买或应卖，不构成买卖建议。</p>
@@ -2047,6 +2082,7 @@ window.T1_MODEL = {"v":1,"trained":"2025-08-01~2026-08-05","feats":["今日涨�
       const showOut = async () => {
         const out = body.querySelector('#scrOut'); if (!out) return;
         if (!G.tech) { out.innerHTML = '<div class="loading"><span class="spin"></span>正在计算全部股票的最新技术数据（首次约需数秒）…</div>'; await G.recomputeScreen(true).catch(e => { out.innerHTML = `<div class="banner red">计算失败：${esc(e.message)}</div>`; }); if (!G.tech) return; }
+        if (loadLS('gs3.manual', []).some(x => x.startsWith('s12')) && G.s12Ensure && !(G.s12Ctx && G.s12Ctx.flowAt && Date.now() - G.s12Ctx.at < 5 * 60e3)) { out.innerHTML = '<div class="loading"><span class="spin"></span><span id="s12prog">正在计算 12 项评分…</span></div>'; await G.s12Ensure({ onProg: m => { const x = document.getElementById('s12prog'); if (x) x.textContent = m; } }).catch(() => { }); }
         const ids = loadLS('gs3.manual', []), res = runManual(ids), names = CONDS.filter(c => ids.includes(c.id)).map(c => c.name);
         const draw = () => {
           const syncing = !res.strict && window.Live && Live.available() && G.techInfo;
@@ -2063,11 +2099,429 @@ window.T1_MODEL = {"v":1,"trained":"2025-08-01~2026-08-05","feats":["今日涨�
   // ---------- 个股页：综合评分面板（诊断页顶部） ----------
   G.scorePanel = function (code) {
     const s = G.scoreOf(code); if (!s) return '';
+    const s12 = G.s12 && G.s12.get(code);
+    if (s12 && !s12.refined && window.Live && Live.available && Live.available() && !(G._s12One || (G._s12One = new Set())).has(code)) { G._s12One.add(code); G.s12Refine([code]).then(n => { if (n) { G.s12Compute(); if (G.page === 'stock') G.softRoute(); } }).catch(() => { }); }
+    const s12h = s12 ? `<div class="panel" style="margin-bottom:12px"><div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><div style="font-size:13px" class="muted">T+1 十二项评分</div><div style="font-size:34px;font-weight:800">${s12.total.toFixed(0)}</div>${(() => { const [g, c] = G.s12Grade(s12.total); return `<span class="tag ${s12.excl.length ? 'd' : c}">${s12.excl.length ? '已淘汰' : g}</span>`; })()}<div class="muted" style="font-size:12.5px">满分 100 · ${s12.refined ? '已精算' : '初算'}</div></div><div class="tscroll">${G.s12Detail(code)}</div></div>` : (G.edition === 'web' ? '<p class="note">进入“快速选股 → ★ T+1 十二项评分”计算全市场后，这里会显示本股的 12 项评分明细。</p>' : '');
     const z = G.t1 && G.t1.get(code), t1h = z ? `<div style="margin-top:8px"><b>T+1 次日预测</b>（${esc(G.t1Ctx.d)}${G.t1Ctx.live ? ' 盘中估算' : ''}）：明天收涨概率 <b class="${z.ru <= 0.05 ? 'up' : ''}">${(z.pu * 100).toFixed(0)}%</b>（${z.zt ? '今日涨停股中' : '未涨停股中'}${G.t1Rank(z.ru)}）· 明天涨停概率 <b class="${z.pz >= 0.1 ? 'up' : ''}">${(z.pz * 100).toFixed(1)}%</b>（全市场${G.t1Rank(z.rz)}） <small class="muted">（全市场平均约 ${window.T1_MODEL ? (T1M().bt.up.base_up * 100).toFixed(0) : 45}% / ${window.T1_MODEL ? (T1M().bt.up.base_zt * 100).toFixed(1) : 1}%，历史统计，不保证）</small></div>` : '';
-    return `<div class="panel" style="margin-bottom:12px"><div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><div style="font-size:13px" class="muted">综合评分</div><div style="font-size:34px;font-weight:800">${s.score}</div>${G.ratingTag(s)}<div class="muted" style="font-size:12.5px">数据至 ${esc(s.row.asOf || G.screen.asOf)}${s.stale ? '（未同步到最新）' : ''}</div></div>${t1h}
+    return s12h + `<div class="panel" style="margin-bottom:12px"><div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><div style="font-size:13px" class="muted">战法评分（书中规则）</div><div style="font-size:34px;font-weight:800">${s.score}</div>${G.ratingTag(s)}<div class="muted" style="font-size:12.5px">数据至 ${esc(s.row.asOf || G.screen.asOf)}${s.stale ? '（未同步到最新）' : ''}</div></div>${t1h}
       <div class="tscroll"><table class="t"><tr><th>项目</th><th class="r">得分</th><th class="r">满分</th><th>依据</th></tr>${s.parts.map(p => `<tr><td>${p[0]}</td><td class="r num">${p[1]}</td><td class="r num">${p[2]}</td><td>${esc(p[3])}</td></tr>`).join('')}</table></div>
       <p class="note">“可买候选”需同时满足：评分 ≥ 70、20 日线向上、出现书中买点信号、盈亏比 ≥ 3 : 1、没有风险信号、非 ST、当前情绪周期允许开新仓。仅为规则计算结果，不构成投资建议。</p></div>`;
   };
+})();
+
+/* score12.js */
+/* T+1 十二项评分（满分 100）：主力资金 15 · 量能 12 · 趋势 12 · 竞价 10 · 盘口 10 · K线 8 · 板块 8 · 相对强弱 7 · 题材关注 6 · 筹码 5 · 尾盘 4 · 风险 3
+   数据：日K（含盘中实时K线）、腾讯实时报价（五档、内外盘）、新浪个股主力资金；排名靠前的候选股再读“近几日资金 + 分时”精算。
+   数据暂缺的项目按该项满分的一半（中性分）计，并在明细里注明。 */
+(function () {
+  const G = window.G;
+  const ok = x => typeof x === 'number' && isFinite(x);
+  const avg = a => { let s = 0, n = 0; for (const x of a) if (ok(x)) { s += x; n++; } return n ? s / n : NaN; };
+  const pc = x => (x >= 0 ? '+' : '') + (x * 100).toFixed(Math.abs(x) < 0.1 ? 2 : 1) + '%';
+  const yi = x => Math.abs(x) >= 1e8 ? (x / 1e8).toFixed(2) + ' 亿' : (x / 1e4).toFixed(0) + ' 万';
+  const r1 = x => Math.round(x * 10) / 10;
+  const ITEMS = G.S12_ITEMS = [
+    ['flow', '主力资金承接', 15], ['vol', '成交量与成交额', 12], ['trend', '技术趋势与均线', 12], ['auction', '集合竞价强度', 10],
+    ['book', '盘口买卖力量', 10], ['kline', 'K线形态', 8], ['sector', '所属板块强度', 8], ['rs', '相对强弱', 7],
+    ['theme', '题材与关注度', 6], ['chip', '筹码与上方抛压', 5], ['tail', '尾盘强度', 4], ['risk', '风险过滤', 3]];
+
+  // ---------- 单只股票的日K特征（在全市场重算时计算） ----------
+  function chips(S, i, fs) {
+    const a = Math.max(0, i - 119); let lo = Infinity, hi = -Infinity, av = 0, nv = 0;
+    for (let k = a; k <= i; k++) { if (S.l[k] > 0 && S.l[k] < lo) lo = S.l[k]; if (S.h[k] > hi) hi = S.h[k]; if (S.v[k] > 0) { av += S.v[k]; nv++; } }
+    if (!(hi > lo) || !nv) return null; av /= nv;
+    const B = 60, w = (hi - lo) / B, ch = new Float64Array(B), wt = new Float64Array(B);
+    for (let k = a; k <= i; k++) {
+      const v = S.v[k]; if (!(v > 0) || !(S.h[k] >= S.l[k])) continue;
+      const tr = Math.min(0.95, fs > 0 ? v / fs : v / (av * 50));        // 换手率：没有流通股本时按平均每天 2% 估算
+      for (let b = 0; b < B; b++) ch[b] *= 1 - tr;
+      const l = S.l[k], h = S.h[k], mid = (l + h + 2 * S.c[k]) / 4;
+      const b0 = Math.max(0, Math.min(B - 1, Math.floor((l - lo) / w))), b1 = Math.max(0, Math.min(B - 1, Math.floor((h - lo) / w)));
+      let tot = 0;
+      for (let b = b0; b <= b1; b++) { const p = lo + (b + 0.5) * w; let x = p <= mid ? (mid > l ? (p - l) / (mid - l) : 1) : (h > mid ? (h - p) / (h - mid) : 1); x = Math.max(0.05, x); wt[b] = x; tot += x; }
+      for (let b = b0; b <= b1; b++) ch[b] += tr * wt[b] / tot;
+    }
+    let T = 0; for (let b = 0; b < B; b++) T += ch[b]; if (!(T > 0)) return null;
+    const c = S.c[i]; let prof = 0, over = 0, cum = 0, p05 = NaN, p95 = NaN;
+    for (let b = 0; b < B; b++) {
+      const p = lo + (b + 0.5) * w, x = ch[b] / T;
+      if (p <= c) prof += x; else if (p <= c * 1.15) over += x;
+      cum += x; if (!ok(p05) && cum >= 0.05) p05 = p; if (!ok(p95) && cum >= 0.95) p95 = p;
+    }
+    return { profit: prof, over, conc: ok(p05) && ok(p95) ? (p95 - p05) / (p95 + p05) : NaN };
+  }
+  G.s12Feat = function (S, m, Fl) {
+    const n = S.c.length, i = n - 1; if (n < 25) return null;
+    const C = S.c, H = S.h, L = S.l, O = S.o, V = S.v;
+    const mx = (A, a, b) => { let x = -Infinity; for (let k = Math.max(0, a); k <= b; k++) if (A[k] > x) x = A[k]; return x; };
+    const mn = (A, a, b) => { let x = Infinity; for (let k = Math.max(0, a); k <= b; k++) if (A[k] > 0 && A[k] < x) x = A[k]; return x; };
+    const pv = [], pa = []; for (let k = Math.max(0, i - 5); k < i; k++) if (V[k] > 0) { pv.push(V[k]); pa.push(V[k] * C[k]); }
+    let bo = null; for (let k = i - 1; k >= Math.max(21, i - 6); k--) { const lv = mx(H, k - 20, k - 1); if (C[k] > lv) { bo = { ago: i - k, lv }; break; } }
+    const rets = []; for (let k = Math.max(1, i - 9); k <= i; k++) rets.push([S.d[k], C[k] / C[k - 1] - 1]);
+    let vu = 0, nu = 0, vd = 0, nd = 0; for (let k = Math.max(1, i - 10); k < i; k++) { if (!(V[k] > 0)) continue; const r = C[k] / C[k - 1] - 1; if (r > 0.001) { vu += V[k]; nu++; } else if (r < -0.001) { vd += V[k]; nd++; } }
+    let pull = -1; for (let k = i - 1; k >= Math.max(1, i - 5); k--) if (C[k] < C[k - 1]) { pull = k; break; }
+    let big5 = 0, zt5 = 0; for (let k = Math.max(1, i - 4); k <= i; k++) { if (C[k] / C[k - 1] - 1 >= 0.07) big5++; if (Fl && Fl.zt && Fl.zt[k]) zt5++; }
+    const lo120 = mn(L, i - 119, i), hi120 = mx(H, i - 119, i);
+    let up3 = i >= 3; for (let k = i - 2; k <= i && up3; k++) up3 = C[k] > C[k - 1] && V[k] > V[k - 1];
+    return {
+      v5: avg(pv), amt5: avg(pa), hi20: mx(H, i - 20, i - 1), hi60: mx(H, i - 60, i - 1),
+      h10a: mx(H, i - 9, i), h10b: mx(H, i - 19, i - 10), l10a: mn(L, i - 9, i), l10b: mn(L, i - 19, i - 10),
+      bo, rets, vUp: nu ? vu / nu : NaN, vDn: nd ? vd / nd : NaN, pullV: pull > 0 ? V[pull] : NaN, big5, zt5, up3,
+      ret5: i >= 5 ? C[i] / C[i - 5] - 1 : NaN, pos120: hi120 > lo120 ? (C[i] - lo120) / (hi120 - lo120) : 0.5,
+      pc: C[i - 1], o1: O[i - 1], c1: C[i - 1], chip: chips(S, i, m.floatShares), fs: m.floatShares
+    };
+  };
+
+  // ---------- 时点：盘前竞价 / 盘中 / 收盘后 ----------
+  const bjDay = () => new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
+  function phaseOf(t, q) {
+    if (!q || !q.qd) return { k: 'none' };
+    if (q.qd > t.d) return { k: 'pre', hm: q.t };                                     // 9:25~9:30：今天的竞价已出，日K仍是上一交易日
+    if (q.qd === t.d && q.qd === bjDay() && q.t && q.t < 150000) return { k: 'live', hm: q.t };
+    if (q.qd === t.d) return { k: 'post', hm: q.t };
+    return { k: 'none' };
+  }
+  // 竞价成交额：9:25~9:30 看到的报价成交额就是竞价额，记在本机，开盘后继续使用
+  const AUC = { d: '', a: {} };
+  try { const x = JSON.parse(localStorage.getItem('gs3.auc') || 'null'); if (x && x.d) Object.assign(AUC, x); } catch { }
+  let aucDirty = false;
+  const saveAuc = () => { if (!aucDirty) return; aucDirty = false; try { localStorage.setItem('gs3.auc', JSON.stringify(AUC)); } catch { } };
+
+  // ---------- 单项打分 ----------
+  function score(t, X) {
+    const f = t.s12, q = G.live && G.live.quotes ? G.live.quotes.get(t.code) : null, ph = phaseOf(t, q), fl = X.flow ? X.flow.get(t.code) : null;
+    const det = G.s12Det.get(t.code) || {}, items = [];
+    const add = (k, parts, neutral) => {
+      const [key, name, max] = ITEMS.find(x => x[0] === k);
+      let pts = 0; const why = [];
+      for (const p of parts) { if (!p) continue; pts += p[0]; why.push(p[1]); }
+      pts = Math.max(0, Math.min(max, pts));
+      items.push({ k: key, name, max, pts: r1(pts), why, neutral: !!neutral });
+    };
+    const N = (k, msg) => { const it = ITEMS.find(x => x[0] === k); add(k, [[it[2] / 2, msg]], true); };
+    const c = t.c, o = t.o, h = t.h, l = t.l, pct = t.pct, rng = h - l, cp = rng > 0 ? (c - l) / rng : (pct > 0 ? 1 : 0.5);
+    const vr = f.v5 > 0 ? t.v / f.v5 : NaN, amt = c * t.v;
+    const qOk = q && (q.qd === t.d || ph.k === 'pre');
+    const flowOk = fl && X.flowAligned;
+
+    // 1 主力资金承接（15）
+    if (!flowOk) N('flow', X.flow ? '资金流数据与当前日K不同步，暂按中性分' : '暂无主力资金数据（需开启实时行情），暂按中性分');
+    else {
+      const P = [];
+      P.push(fl.main > 0 ? [3 + 3 * Math.min(1, Math.max(0, fl.ratio) / 0.08), `主力净流入 ${yi(fl.main)}（占成交 ${pc(fl.ratio)}）`] : [0, `主力净流出 ${yi(-fl.main)}`]);
+      P.push(pct > 0 && fl.main > 0 ? [2, '股价上涨且主力同步流入'] : [0, pct > 0 ? '股价上涨但主力未流入' : '股价未上涨']);
+      const H = det.hist && det.hist.filter(x => x.d <= t.d).slice(0, 5);
+      if (H && H.length && H[0].d === t.d) {
+        const dn = H.filter(x => x.chg < 0), dnIn = dn.filter(x => x.main > 0).length;
+        P.push(!dn.length ? [1, '近 5 日没有回调日（承接无从检验，计 1 分）'] : [dnIn === dn.length ? 2 : dnIn ? 1 : 0, `近 5 日 ${dn.length} 个回调日中 ${dnIn} 天主力净流入`]);
+        let k = 0; for (const x of H) { if (x.main > 0) k++; else break; }
+        P.push([Math.min(3, k), k ? `主力连续 ${k} 个交易日净流入` : '今日主力未净流入，资金无持续性']);
+      } else {
+        P.push(pct < 0 ? (fl.main > 0 ? [2, '今日回调但主力净流入（有承接）'] : [0, '今日回调且主力流出']) : [1, '回调承接：未精算，计中性 1 分']);
+        P.push([fl.main > 0 ? 1.5 : 0.5, '资金持续性：未读取近几日资金，按今日估计']);
+      }
+      const tl = det.tail;
+      if (tl) P.push(tl.r >= 0 ? [2, `尾盘 30 分钟价格 ${pc(tl.r)}，无大单出逃迹象`] : tl.r >= -0.01 && !(tl.share > 0.15) ? [1, `尾盘 30 分钟价格 ${pc(tl.r)}`] : [0, `尾盘 30 分钟价格 ${pc(tl.r)}${tl.share > 0.15 ? '，且尾盘成交放大，疑似资金出逃' : ''}`]);
+      else P.push([1, ph.k === 'live' && ph.hm < 143000 ? '尾盘资金：14:30 后更新，暂计 1 分' : '尾盘资金：未读取分时，计中性 1 分']);
+      add('flow', P);
+    }
+
+    // 2 成交量与成交额（12）
+    {
+      const P = [], qvr = qOk && ph.k !== 'pre' && q.vr > 0 ? q.vr : vr;
+      P.push(vr >= 1.2 ? [2, `成交量为 5 日均量的 ${vr.toFixed(2)} 倍`] : vr >= 1 ? [1, `成交量略高于 5 日均量（${vr.toFixed(2)} 倍）`] : [0, `成交量低于 5 日均量（${ok(vr) ? vr.toFixed(2) : '—'} 倍）`]);
+      P.push(qvr >= 1.5 && qvr <= 3 ? [3, `量比 ${qvr.toFixed(2)}，处在 1.5~3 的理想区间`] : (qvr >= 1.2 && qvr < 1.5) || (qvr > 3 && qvr <= 5) ? [1.5, `量比 ${qvr.toFixed(2)}`] : [0, `量比 ${ok(qvr) ? qvr.toFixed(2) : '—'}${qvr > 5 ? '，过高需警惕抛压' : ''}`]);
+      P.push(amt >= 3e8 ? [2, `成交额约 ${yi(amt)}，流动性充足`] : amt >= 1e8 ? [1.5, `成交额约 ${yi(amt)}`] : amt >= 5e7 ? [1, `成交额约 ${yi(amt)}，流动性一般`] : [0, `成交额约 ${yi(amt)}，流动性偏弱`]);
+      P.push(pct > 0 && vr >= 1.2 ? [2, '放量上涨'] : pct > 0 && vr >= 1 ? [1, '温和放量上涨'] : [0, pct > 0 ? '上涨但未放量' : '未上涨']);
+      let e = 0; const ew = [];
+      if (f.vDn < 0.8 * f.vUp) { e++; ew.push('近 10 日下跌日明显缩量'); }
+      if (f.pullV < 0.85 * f.v5 && pct > 0 && t.v > f.pullV * 1.2) { e++; ew.push('回调缩量后重新放量上涨'); }
+      if (f.up3) { e = Math.min(2, e + 0.5); ew.push('连续 3 天价量齐升'); }
+      P.push([Math.min(2, e), ew.length ? ew.join('；') : '量价配合一般']);
+      const tov = qOk && ph.k !== 'pre' && q.turnover > 0 ? q.turnover : (f.fs > 0 ? t.v / f.fs * 100 : NaN);
+      P.push(tov >= 3 && tov <= 15 ? [1, `换手率 ${tov.toFixed(1)}%，适度活跃`] : (tov >= 1 && tov < 3) || (tov > 15 && tov <= 25) ? [0.5, `换手率 ${tov.toFixed(1)}%`] : [0, `换手率 ${ok(tov) ? tov.toFixed(1) + '%' : '—'}${tov > 25 ? '，过热' : ''}`]);
+      if (vr >= 2.5 && pct < 0.01) P.push([-3, '⚠ 巨量滞涨：放量很大但价格没涨，抛压较重（扣 3 分）']);
+      add('vol', P);
+    }
+
+    // 3 技术趋势与均线（12）
+    {
+      const P = [], up = (a, b) => a > b * 1.001, flat = (a, b) => Math.abs(a / b - 1) <= 0.001;
+      P.push(up(t.ma5, t.ma5p) ? [1.5, 'MA5 向上'] : [0, 'MA5 未向上']);
+      P.push(up(t.ma10, t.ma10p) ? [1.5, 'MA10 向上'] : [0, 'MA10 未向上']);
+      P.push(up(t.ma20, t.ma20p) ? [1.5, 'MA20 向上'] : flat(t.ma20, t.ma20p) ? [0.75, 'MA20 走平'] : [0, 'MA20 向下']);
+      P.push(t.ma5 > t.ma10 && t.ma10 > t.ma20 ? [2, '均线多头排列 MA5＞MA10＞MA20'] : [0, '均线未形成多头排列']);
+      P.push(c >= t.ma5 && c >= t.ma10 ? [1.5, '股价在 MA5、MA10 上方'] : c >= t.ma10 ? [0.75, '股价在 MA10 上方、MA5 下方'] : [0, '股价跌破 MA10']);
+      const hh = f.h10a > f.h10b, hl = f.l10a > f.l10b;
+      P.push(hh && hl ? [2, '近 10 日高点、低点都比前 10 日抬高'] : hh || hl ? [1, hh ? '高点抬高、低点未抬高' : '低点抬高、高点未抬高'] : [0, '高低点未抬高']);
+      P.push(c > f.hi20 ? [2, '收盘突破近 20 日最高价'] : f.bo && c >= f.bo.lv * 0.99 ? [1.5, `${f.bo.ago} 天前突破平台，至今未跌回`] : c > t.ma20 && f.c1 <= t.ma20p ? [1, '今日突破 20 日均线'] : [0, '未突破近期压力位']);
+      add('trend', P);
+    }
+
+    // 4 集合竞价强度（10）
+    if (!q || ph.k === 'none' || ph.k === 'post') N('auction', ph.k === 'post' ? '已收盘：明早 9:25 集合竞价后自动更新，暂按中性 5 分' : '暂无实时报价，暂按中性 5 分');
+    else {
+      const P = [], gap = q.open > 0 && q.prev > 0 ? q.open / q.prev - 1 : NaN, zt = q.zp > 0 && q.open >= q.zp - 0.001;
+      P.push(zt ? [1, `竞价一字涨停（高开 ${pc(gap)}），通常难以买入`] : gap >= 0.005 && gap <= 0.03 ? [4, `温和高开 ${pc(gap)}`] : gap >= 0 && gap < 0.005 ? [2.5, `平开 / 小幅高开 ${pc(gap)}`] : gap > 0.03 && gap <= 0.05 ? [2, `高开 ${pc(gap)}，略偏高`] : gap >= -0.01 && gap < 0 ? [1, `小幅低开 ${pc(gap)}`] : [0, `开盘 ${ok(gap) ? pc(gap) : '—'}${gap > 0.05 ? '，高开过多' : ''}`]);
+      let ar = NaN, lab = '';
+      if (ph.k === 'pre') { ar = f.amt5 > 0 ? q.amount / f.amt5 : NaN; lab = '竞价成交额'; if (q.amount > 0) { if (AUC.d !== q.qd) { AUC.d = q.qd; AUC.a = {}; } AUC.a[t.code] = Math.round(q.amount); aucDirty = true; } }
+      else if (AUC.d === q.qd && AUC.a[t.code] > 0) { ar = AUC.a[t.code] / f.amt5; lab = '竞价成交额'; }
+      if (ok(ar)) P.push(ar >= 0.03 ? [3, `${lab}为 5 日日均成交额的 ${(ar * 100).toFixed(1)}%（活跃）`] : ar >= 0.015 ? [2, `${lab}占日均 ${(ar * 100).toFixed(1)}%`] : ar >= 0.008 ? [1, `${lab}占日均 ${(ar * 100).toFixed(1)}%`] : [0, `${lab}偏小（占日均 ${(ar * 100).toFixed(1)}%）`]);
+      else if (det.min && det.min.first > 0 && f.amt5 > 0) { const r = det.min.first / f.amt5; P.push(r >= 0.05 ? [3, `开盘首分钟（含竞价）成交额占日均 ${(r * 100).toFixed(1)}%`] : r >= 0.025 ? [2, `开盘首分钟（含竞价）成交额占日均 ${(r * 100).toFixed(1)}%`] : r >= 0.012 ? [1, `开盘首分钟（含竞价）成交额占日均 ${(r * 100).toFixed(1)}%`] : [0, `开盘首分钟成交偏小（占日均 ${(r * 100).toFixed(1)}%）`]); }
+      else P.push([1.5, '竞价成交额：9:25~9:30 未打开本页，按中性分']);
+      if (ph.k === 'pre') P.push([1.5, '开盘表现：9:30 开盘后更新']);
+      else { const hold = det.min && ok(det.min.low15) ? det.min.low15 >= q.open * 0.99 : true; P.push(q.price >= q.open && hold ? [3, '开盘后稳定在开盘价之上'] : q.price >= q.open * 0.98 ? [1.5, '开盘后小幅回落'] : [0, `跌破开盘价 ${pc(q.price / q.open - 1)}`]); }
+      add('auction', P);
+    }
+
+    // 5 盘口买卖力量（10）
+    if (!qOk || !(q.bidV + q.askV > 0)) N('book', '暂无实时五档盘口，暂按中性分');
+    else {
+      const P = [], wb = (q.bidV - q.askV) / (q.bidV + q.askV), tag = ph.k === 'post' ? '收盘' : ph.k === 'pre' ? '竞价' : '';
+      P.push(wb >= 0.3 ? [3, `${tag}委比 ${pc(wb)}，买盘充足`] : wb >= 0.1 ? [2, `${tag}委比 ${pc(wb)}`] : wb >= -0.1 ? [1, `${tag}委比 ${pc(wb)}，买卖均衡`] : [0, `${tag}委比 ${pc(wb)}，卖盘偏重`]);
+      const ra = q.bidV > 0 ? q.maxAsk / (q.bidV / 5) : (q.askV > 0 ? 9 : 0);
+      P.push(q.askV === 0 ? [2, '卖盘无挂单（封板）'] : ra > 3 ? [0, '卖一至卖五有明显大额压单'] : ra > 1.5 ? [1, '卖盘有一定压单'] : [2, '卖盘没有明显压单']);
+      const ab = q.outer + q.inner > 0 ? q.outer / (q.outer + q.inner) : NaN;
+      if (ph.k === 'pre') P.push([1.5, '主动买卖：开盘后更新']);
+      else P.push(ab >= 0.6 ? [3, `主动买入（外盘）占 ${(ab * 100).toFixed(0)}%`] : ab >= 0.52 ? [2, `外盘占 ${(ab * 100).toFixed(0)}%`] : ab >= 0.48 ? [1, `内外盘均衡（外盘 ${(ab * 100).toFixed(0)}%）`] : [0, `内盘占优（外盘仅 ${ok(ab) ? (ab * 100).toFixed(0) : '—'}%）`]);
+      const rec = cp >= 0.6, inflow = flowOk && fl.main > 0;
+      P.push(rec && inflow ? [2, '回落后有资金承接，收在全天上部'] : rec || inflow ? [1, rec ? '收在全天上部' : '主力净流入但收盘位置一般'] : [0, '卖压未消化']);
+      add('book', P);
+    }
+
+    // 6 K线形态（8）
+    {
+      const P = [], body = Math.abs(c - o), upS = h - Math.max(c, o), loS = Math.min(c, o) - l;
+      const pats = [];
+      if (c > f.hi20 && vr >= 1.5) pats.push([5, '平台突破：放量突破近 20 日高点']);
+      if (f.c1 < f.o1 && c > o && o <= f.c1 && c >= f.o1) pats.push([5, '看涨吞没：阳线吞没前一根阴线']);
+      if (rng > 0 && loS >= 2 * Math.max(body, c * 0.002) && loS / rng >= 0.5 && cp >= 0.6) pats.push([4, '长下影线：下方有承接，收盘位置较强']);
+      if (f.bo && f.bo.ago >= 2 && (l <= f.bo.lv * 1.02 || l <= t.ma10 * 1.01) && c >= f.bo.lv && c >= o) pats.push([4, '回踩确认：突破后回踩支撑并企稳']);
+      pats.sort((a, b) => b[0] - a[0]);
+      P.push(pats.length ? [pats[0][0], pats.map(x => x[1]).join('；')] : [0, '无典型看涨形态']);
+      P.push(cp >= 0.7 ? [1.5, `收在全天振幅上部（${(cp * 100).toFixed(0)}% 位置）`] : cp >= 0.5 ? [0.75, `收在全天振幅中部（${(cp * 100).toFixed(0)}%）`] : [0, `收在全天振幅下部（${(cp * 100).toFixed(0)}%）`]);
+      const us = rng > 0 ? upS / rng : 0;
+      P.push(us <= 0.2 ? [1, '上影线短'] : us <= 0.35 ? [0.5, '上影线中等'] : [0, '上影线较长']);
+      P.push((h - c) / f.pc <= 0.02 ? [0.5, '没有明显冲高回落'] : [0, `冲高回落 ${((h - c) / f.pc * 100).toFixed(1)}%`]);
+      add('kline', P);
+    }
+
+    // 7 所属板块强度（8）
+    {
+      const I = X.ind.get(t.ind);
+      if (!I) N('sector', '行业成员太少，无法比较，暂按中性分');
+      else {
+        const P = [];
+        P.push(I.rank <= 0.1 ? [2, `板块涨幅居前（行业中位数 ${pc(I.med)}，前 ${Math.max(1, Math.round(I.rank * 100))}%）`] : I.rank <= 0.25 ? [1.5, `板块涨幅靠前（中位数 ${pc(I.med)}）`] : I.rank <= 0.5 ? [0.5, `板块涨幅中等（中位数 ${pc(I.med)}）`] : [0, `板块涨幅靠后（中位数 ${pc(I.med)}）`]);
+        P.push(!X.flowAligned ? [0.75, '板块资金：暂无资金数据，中性'] : I.net > 0 ? [1.5, `板块主力净流入 ${yi(I.net)}`] : [0, `板块主力净流出 ${yi(-I.net)}`]);
+        P.push(pct >= I.med + 0.02 ? [1.5, `个股强于板块 ${pc(pct - I.med)}`] : pct > I.med ? [1, `个股略强于板块 ${pc(pct - I.med)}`] : [0, '个股弱于板块']);
+        P.push(I.zt >= 1 && I.up5 >= 3 ? [1.5, `板块有梯队：涨停 ${I.zt} 家、涨超 5% ${I.up5} 家`] : I.zt >= 1 ? [1, `板块有 ${I.zt} 家涨停`] : I.up5 >= 3 ? [0.5, `板块涨超 5% 的有 ${I.up5} 家`] : [0, '板块没有龙头和跟涨梯队']);
+        P.push(I.d3 >= 3 ? [1.5, '板块连续 3 天走强'] : I.d3 === 2 ? [0.75, '板块近 3 天有 2 天走强'] : [0, '板块持续性不足（可能是单日脉冲）']);
+        add('sector', P);
+      }
+    }
+
+    // 8 相对强弱（7）
+    {
+      const P = [], ex = pct - X.ew, I = X.ind.get(t.ind);
+      P.push(ex >= 0.02 ? [1.5, `今日跑赢全市场平均 ${pc(ex)}`] : ex > 0 ? [1, `今日略强于市场 ${pc(ex)}`] : [0, `今日弱于市场 ${pc(ex)}`]);
+      P.push(I && pct > I.med ? [1, '今日涨幅高于所属行业'] : [0, '今日涨幅不高于所属行业']);
+      const e5 = f.ret5 - X.mret5;
+      P.push(e5 >= 0.05 ? [1.5, `近 5 日跑赢市场 ${pc(e5)}`] : e5 > 0 ? [1, `近 5 日略强于市场 ${pc(e5)}`] : [0, `近 5 日弱于市场 ${ok(e5) ? pc(e5) : ''}`]);
+      const dn = [], upd = [];
+      for (const [d, r] of f.rets) { const m = X.ewBy.get(d); if (!ok(m) || !ok(r)) continue; if (m < -0.005) dn.push(r - m); else if (m > 0.005) upd.push(r - m); }
+      const ad = avg(dn), au = avg(upd);
+      P.push(!dn.length ? [0.75, '近 10 日大盘没有明显下跌日，抗跌性计中性'] : ad > 0.01 ? [1.5, `大盘下跌日平均超额 ${pc(ad)}，抗跌`] : ad > 0 ? [1, `大盘下跌日平均超额 ${pc(ad)}`] : [0, `大盘下跌日跟跌（超额 ${pc(ad)}）`]);
+      P.push(!upd.length ? [0.75, '近 10 日大盘没有明显上涨日，跟随性计中性'] : au > 0.01 ? [1.5, `大盘上涨日平均超额 ${pc(au)}，弹性好`] : au > 0 ? [1, `大盘上涨日平均超额 ${pc(au)}`] : [0, `大盘上涨日跑输（超额 ${pc(au)}）`]);
+      add('rs', P);
+    }
+
+    // 9 题材与关注度（6）：公告、政策、新闻的真假需人工核实，系统不据此加分
+    {
+      const P = [], I = X.ind.get(t.ind);
+      P.push(I && I.pos < 5 ? [2.5, `所属行业为今日涨幅前 5 的热点板块（第 ${I.pos + 1}）`] : I && I.pos < 10 ? [1.5, `所属行业今日涨幅第 ${I.pos + 1}`] : I && I.pos < 20 ? [0.5, `所属行业今日涨幅第 ${I.pos + 1}`] : [0, '所属行业不是今日热点']);
+      P.push(I && I.hot3 >= 2 ? [2, `近 3 天有 ${I.hot3} 天位列涨幅前 10，题材持续发酵`] : I && I.hot3 === 1 ? [1, '近 3 天只有 1 天位列前 10'] : [0, '题材持续性不足']);
+      const ar = X.amtRank.get(t.code);
+      P.push(ar <= 0.1 ? [1.5, `成交额全市场前 ${Math.max(1, Math.round(ar * 100))}%，关注度高`] : ar <= 0.25 ? [0.75, `成交额全市场前 ${Math.round(ar * 100)}%`] : [0, '市场关注度一般']);
+      P.push([0, '公告、政策、新闻需人工核实（系统不因消息加分）']);
+      add('theme', P);
+    }
+
+    // 10 筹码结构与上方抛压（5）
+    if (!f.chip) N('chip', '日K不足，无法估算筹码分布');
+    else {
+      const P = [], ch = f.chip;
+      P.push(ch.profit >= 0.4 && ch.profit <= 0.9 ? [1.5, `获利盘约 ${(ch.profit * 100).toFixed(0)}%，不过度集中`] : ch.profit > 0.9 && ch.profit <= 0.97 ? [1, `获利盘约 ${(ch.profit * 100).toFixed(0)}%，偏高`] : [0.5, ch.profit > 0.97 ? `获利盘约 ${(ch.profit * 100).toFixed(0)}%，极端集中，兑现压力大` : `获利盘仅 ${(ch.profit * 100).toFixed(0)}%，套牢盘多`]);
+      P.push(ch.over <= 0.1 ? [1.5, `上方 15% 以内套牢筹码约 ${(ch.over * 100).toFixed(0)}%，阻力小`] : ch.over <= 0.2 ? [0.75, `上方 15% 以内套牢筹码约 ${(ch.over * 100).toFixed(0)}%`] : [0, `上方套牢筹码较多（约 ${(ch.over * 100).toFixed(0)}%）`]);
+      P.push(ch.conc <= 0.25 ? [1, `筹码较集中（90% 筹码价差 ${(ch.conc * 200).toFixed(0)}%）`] : ch.conc <= 0.4 ? [0.5, '筹码集中度一般'] : [0, '筹码分散']);
+      const nearHi = c < f.hi60 && c >= f.hi60 * 0.97;
+      P.push(c > f.hi60 ? [1, '已突破近 60 日高点'] : nearHi && vr >= 1.5 && cp < 0.5 ? [0, '接近前高放量却没突破，上方抛压大'] : [0.5, nearHi ? '接近前高，等待突破' : '离前高较远']);
+      add('chip', P);
+    }
+
+    // 11 尾盘强度（4）
+    if (ph.k === 'live' && ph.hm < 143000) N('tail', '尾盘尚未开始：14:30 后更新，暂按中性分');
+    else if (det.tail) {
+      const P = [], tl = det.tail, before = tl.p1430 / f.pc - 1;
+      const jump = tl.r > 0.03 && before < 0.02;
+      P.push(jump ? [0.5, `⚠ 尾盘急拉 ${pc(tl.r)}，谨防次日低开`] : tl.r >= 0 ? [1.5, `最后 30 分钟 ${pc(tl.r)}，保持强势`] : tl.r >= -0.005 ? [0.75, `最后 30 分钟 ${pc(tl.r)}`] : [0, `最后 30 分钟走弱 ${pc(tl.r)}`]);
+      P.push(tl.dd <= 0.01 ? [1, '尾盘没有跳水'] : tl.dd <= 0.02 ? [0.5, `尾盘最大回落 ${pc(-tl.dd)}`] : [0, `尾盘跳水 ${pc(-tl.dd)}`]);
+      P.push((h - c) / c <= 0.01 ? [1, '收盘接近全天最高'] : (h - c) / c <= 0.025 ? [0.5, '收盘离最高价不远'] : [0, `收盘距最高 ${((h - c) / c * 100).toFixed(1)}%`]);
+      P.push([(tl.share >= 0.12 && tl.r > 0 ? 0.25 : 0) + (ok(tl.auc) && tl.auc >= -0.003 ? 0.25 : 0), `尾盘成交占全天 ${(tl.share * 100).toFixed(0)}%${ok(tl.auc) ? '，收盘竞价 ' + pc(tl.auc) : ''}`]);
+      add('tail', P);
+    } else {
+      const P = [], us = rng > 0 ? (h - c) / rng : 0;
+      P.push((h - c) / c <= 0.01 ? [1, '收盘接近全天最高（日线近似）'] : (h - c) / c <= 0.025 ? [0.5, '收盘离最高价不远（日线近似）'] : [0, '收盘远离最高价']);
+      P.push(cp >= 0.7 ? [1.5, '收在全天上部（日线近似）'] : cp >= 0.5 ? [0.75, '收在全天中部（日线近似）'] : [0, '收在全天下部']);
+      P.push(us <= 0.3 ? [0.5, '没有冲高回落（日线近似，未读分时）'] : [0, '冲高回落明显']);
+      add('tail', P);
+    }
+
+    // 12 风险过滤（3）+ 淘汰
+    const excl = [];
+    if (/ST|退/.test(t.name || '')) excl.push('ST / 退市风险');
+    if (f.amt5 > 0 && f.amt5 < 3e7) excl.push('流动性不足（5 日日均成交额不足 3000 万）');
+    if (!(t.v > 0)) excl.push('停牌或无成交');
+    {
+      const P = [[3, '基础分']], us = rng > 0 ? (h - Math.max(c, o)) / rng : 0;
+      if (f.pos120 > 0.85 && vr >= 3) P.push([-1, '⚠ 异常高位放量']);
+      if (f.ret5 > 0.25 || f.zt5 >= 3 || f.big5 >= 3) P.push([-1, `⚠ 连续大幅上涨（5 日 ${pc(f.ret5)}）`]);
+      if (f.pos120 > 0.8 && vr >= 2 && us >= 0.5) P.push([-1, '⚠ 高位巨量长上影']);
+      if (excl.length) P.push([-3, '已淘汰：' + excl.join('、')]);
+      if (P.length === 1) P[0] = [3, '没有发现异常高位放量、连续暴涨、高位长上影；重大利空/减持/次日重大事件需人工核实'];
+      add('risk', P);
+    }
+
+    const total = r1(items.reduce((a, x) => a + x.pts, 0));
+    return { code: t.code, total, items, excl, neutral: items.filter(x => x.neutral).length, refined: !!(det.hist || det.min), phase: ph.k, d: t.d };
+  }
+
+  // ---------- 全市场计算 ----------
+  G.s12Det = G.s12Det || new Map();
+  G.s12Compute = function () {
+    if (!G.tech) return null;
+    const cnt = {}; for (const t of G.tech.values()) cnt[t.d] = (cnt[t.d] || 0) + 1;
+    const D = (Object.entries(cnt).sort((a, b) => b[1] - a[1])[0] || [])[0]; if (!D) return null;
+    const list = [...G.tech.values()].filter(t => t.d === D && t.s12 && isFinite(t.pct));
+    // 市场：今日等权平均、近 5 日平均、近 10 日每天的等权平均
+    const ew = avg(list.filter(t => t.v > 0).map(t => t.pct)), mret5 = avg(list.map(t => t.s12.ret5));
+    const byD = new Map(); for (const t of list) for (const [d, r] of t.s12.rets) { if (!ok(r) || Math.abs(r) > 0.35) continue; let a = byD.get(d); if (!a) byD.set(d, a = [0, 0]); a[0] += r; a[1]++; }
+    const ewBy = new Map([...byD].filter(([, a]) => a[1] > 200).map(([d, a]) => [d, a[0] / a[1]]));
+    const days = [...ewBy.keys()].sort().filter(d => d <= D).slice(-3);
+    // 资金流是否与当前日K同一天（比较新浪成交价与收盘价）
+    const flow = G.flow || null; let al = 0, tot = 0;
+    if (flow) for (const t of list) { const x = flow.get(t.code); if (!x || !(x.trade > 0)) continue; const q = G.live && G.live.quotes && G.live.quotes.get(t.code), ref = q && q.qd === t.d && q.price > 0 ? q.price : t.c; tot++; if (Math.abs(x.trade / ref - 1) < 0.006) al++; }
+    const flowAligned = !!flow && tot > 500 && al / tot > 0.7;
+    // 行业
+    const ind = new Map(), byInd = new Map();
+    for (const t of list) { const k = t.ind || '-'; if (!byInd.has(k)) byInd.set(k, []); byInd.get(k).push(t); }
+    const med = a => { const b = a.filter(ok).sort((x, y) => x - y); return b.length ? b[b.length >> 1] : NaN; };
+    const top10 = days.map(d => { const arr = []; for (const [k, a] of byInd) { if (a.length < 5) continue; arr.push([k, med(a.map(t => { const r = t.s12.rets.find(x => x[0] === d); return r ? r[1] : NaN; }))]); } arr.sort((x, y) => y[1] - x[1]); const n = arr.length; return { set: new Set(arr.slice(0, 10).map(x => x[0])), rank: new Map(arr.map(([k, m], j) => [k, { r: n > 1 ? j / (n - 1) : 0.5, m }])) }; });
+    const todays = [];
+    for (const [k, a] of byInd) {
+      if (a.length < 5) continue;
+      const m = med(a.map(t => t.pct)); let net = 0, zt = 0, up5 = 0;
+      for (const t of a) { if (t.zt) zt++; if (t.pct >= 0.05) up5++; const x = flowAligned && flow.get(t.code); if (x) net += x.main; }
+      let d3 = 0, hot3 = 0; for (const T of top10) { const z = T.rank.get(k); if (z && z.m > 0 && z.r <= 0.3) d3++; if (T.set.has(k)) hot3++; }
+      ind.set(k, { med: m, net, zt, up5, d3, hot3, n: a.length }); todays.push([k, m]);
+    }
+    todays.sort((x, y) => y[1] - x[1]); todays.forEach(([k], j) => { const I = ind.get(k); I.pos = j; I.rank = todays.length > 1 ? j / (todays.length - 1) : 0.5; });
+    const amts = list.map(t => [t.code, t.c * t.v]).sort((a, b) => b[1] - a[1]), amtRank = new Map(amts.map(([c], j) => [c, (j + 1) / amts.length]));
+    const X = { D, ew, mret5, ewBy, flow, flowAligned, ind, amtRank };
+    const out = new Map(); for (const t of list) { try { out.set(t.code, score(t, X)); } catch (e) { console.warn('s12', t.code, e); } }
+    saveAuc();
+    const q0 = G.live && G.live.quotes && G.live.quotes.size ? [...G.live.quotes.values()].find(q => q.qd) : null;
+    G.s12 = out; G.s12Ctx = { D, ew, flowAligned, flowAt: G.flowAt || 0, n: out.size, at: Date.now(), phase: list.length && out.size ? (out.values().next().value || {}).phase : 'none', qTime: G.live && G.live.qTime };
+    return out;
+  };
+
+  // ---------- 精算：候选股读取近几日主力资金 + 分时 ----------
+  const fresh = (at, live) => at && (Date.now() - at < (live ? 5 * 60e3 : 6 * 3600e3));
+  function tailOf(rec, d) {
+    if (!rec || !rec.pts || rec.pts.length < 30) return null;
+    const ds = rec.date ? rec.date.slice(0, 4) + '-' + rec.date.slice(4, 6) + '-' + rec.date.slice(6, 8) : ''; if (ds && ds !== d) return null;
+    const P = rec.pts.filter(x => x.t <= '1500');
+    const first = P[0] ? P[0].a : NaN;
+    let low15 = Infinity; for (const x of P) if (x.t <= '0945' && x.p < low15) low15 = x.p;
+    const out = { first, low15: isFinite(low15) ? low15 : NaN };
+    const k = P.findIndex(x => x.t >= '1430'); if (k < 1 || P[P.length - 1].t < '1455') return out;
+    const end = P[P.length - 1], p0 = P[k - 1].p; let pk = p0, dd = 0;
+    for (let j = k; j < P.length; j++) { pk = Math.max(pk, P[j].p); dd = Math.max(dd, 1 - P[j].p / pk); }
+    const k57 = P.findIndex(x => x.t >= '1457'), p57 = k57 > 0 ? P[k57 - 1].p : NaN;
+    out.tail = { p1430: p0, r: end.p / p0 - 1, dd, share: end.a > 0 ? (end.a - P[k - 1].a) / end.a : 0, auc: ok(p57) && end.t >= '1500' ? end.p / p57 - 1 : NaN };
+    return out;
+  }
+  G.s12Refine = async function (codes, onProg) {
+    if (!window.Live || !Live.available || !Live.available()) return 0;
+    const live = G.s12Ctx && G.s12Ctx.phase === 'live', hm = (() => { const d = new Date(Date.now() + 8 * 3600e3); return d.getUTCHours() * 100 + d.getUTCMinutes(); })();
+    const todo = codes.filter(c => { const x = G.s12Det.get(c); return !x || !fresh(x.at, live); });
+    let done = 0, n = 0;
+    const one = async c => {
+      const t = G.tech && G.tech.get(c), x = { at: Date.now() };
+      try { x.hist = await Live.flowHist(c, 6); } catch { }
+      if (!(live && hm < 931)) { try { const rec = await Live.minute(c); const z = tailOf(rec, t ? t.d : ''); if (z) { x.min = z; if (z.tail) x.tail = z.tail; } } catch { } }
+      if (x.hist || x.min) { G.s12Det.set(c, x); n++; }
+      done++; if (onProg) onProg(done, todo.length);
+    };
+    const W = 4; let p = 0; await Promise.all(Array.from({ length: W }, async () => { while (p < todo.length) await one(todo[p++]); }));
+    return n;
+  };
+  // 一键：重算日K → 读资金流 → 初算 → 精算前 N 名 → 终算
+  G.s12Ensure = async function (opt = {}) {
+    if (G._s12Busy) return G._s12Busy;
+    const job = (async () => {
+      const say = opt.onProg || (() => { });
+      if (G.recomputeScreen) { say('正在计算全市场日K…'); await G.recomputeScreen(opt.force); }
+      const avail = window.Live && Live.available && Live.available();
+      if (avail) {
+        const ph = G.s12Ctx && G.s12Ctx.phase, hm = (() => { const d = new Date(Date.now() + 8 * 3600e3); return d.getUTCHours() * 100 + d.getUTCMinutes(); })();
+        const stale = !G.flow || G.flowDay !== bjDay() || (Date.now() - (G.flowAt || 0) > (ph === 'live' || (hm >= 925 && hm <= 1505) ? 5 * 60e3 : 6 * 3600e3));
+        if (stale) { say('正在读取全市场主力资金…'); try { await Live.flowAll(); G.s12FlowErr = ''; } catch (e) { G.s12FlowErr = e.message || '资金流读取失败'; } }
+      }
+      G.s12Compute();
+      if (avail && G.s12) {
+        const N = opt.topN || 80;
+        const top = [...G.s12.values()].filter(x => !x.excl.length).sort((a, b) => b.total - a.total).slice(0, N).map(x => x.code);
+        if (opt.extra) for (const c of opt.extra) if (!top.includes(c)) top.push(c);
+        await G.s12Refine(top, (d, n) => say(`正在精算候选股（近几日资金 + 分时）${d}/${n}…`));
+        G.s12Compute();
+      }
+      return G.s12;
+    })();
+    G._s12Busy = job;
+    try { return await job; } finally { G._s12Busy = null; }
+  };
+
+  // ---------- 展示 ----------
+  G.s12Grade = s => s >= 80 ? ['强', 'r'] : s >= 70 ? ['较强', 'r'] : s >= 60 ? ['一般', 'g'] : ['弱', 'd'];
+  G.s12Cell = function (code) {
+    const x = G.s12 && G.s12.get(code); if (!x) return '<span class="muted">—</span>';
+    const [g, cls] = G.s12Grade(x.total);
+    return `<span class="s12n ${x.excl.length ? 'muted' : ''}">${x.total.toFixed(0)}</span><small class="tag ${x.excl.length ? 'd' : cls}">${x.excl.length ? '已淘汰' : g}</small><br><small class="muted">${x.refined ? '精算' : '初算'}${x.neutral ? ` · ${x.neutral} 项中性` : ''}</small> <button class="iconbtn s12x" data-s12x="${code}" title="查看 12 项评分明细">明细</button>`;
+  };
+  G.s12Detail = function (code) {
+    const x = G.s12 && G.s12.get(code); if (!x) return '';
+    return `<div class="s12det">${x.excl.length ? `<div class="banner red" style="margin:0 0 8px">已淘汰：${x.excl.join('、')}</div>` : ''}
+      <table class="t s12t"><tr><th>评分项</th><th class="r">得分</th><th style="width:38%">分数条</th><th>依据</th></tr>
+      ${x.items.map(it => `<tr><td><b>${it.name}</b>${it.neutral ? ' <small class="tag g">中性</small>' : ''}</td><td class="r num"><b>${it.pts}</b> / ${it.max}</td>
+        <td><div class="s12bar"><i style="width:${(it.pts / it.max * 100).toFixed(0)}%"></i></div></td><td><small>${it.why.map(w => w.replace(/[<>&]/g, '')).join('；')}</small></td></tr>`).join('')}
+      <tr><td><b>合计</b></td><td class="r num"><b>${x.total}</b> / 100</td><td colspan="2"><small class="muted">数据日 ${x.d}${x.refined ? ' · 已用近几日资金与分时精算' : ' · 初算（排名进入前 80 才读取近几日资金与分时精算）'}</small></td></tr></table></div>`;
+  };
+  G.s12Rules = () => `<details class="panel s12rules"><summary><b>评分规则（满分 100）</b> <small class="muted">点击展开</small></summary>
+    <table class="t" style="margin-top:8px"><tr><th>评分项</th><th class="r">权重</th><th>系统怎么算</th></tr>
+    <tr><td>1 主力资金承接</td><td class="r">15</td><td>主力净流入及占比 6、价涨资金同步流入 2、回调日有资金承接 2、尾盘没有资金出逃 2、连续 2~3 天净流入 3（新浪个股资金流；“主力”为大单+超大单，属估算口径）</td></tr>
+    <tr><td>2 成交量与成交额</td><td class="r">12</td><td>高于 5 日均量 2、量比 1.5~3 最理想 3、成交额足够 2、放量上涨 2、缩量回调/再放量 2、换手 3%~15% 1；巨量滞涨扣 3</td></tr>
+    <tr><td>3 技术趋势与均线</td><td class="r">12</td><td>MA5/MA10/MA20 向上各 1.5、多头排列 2、站上 MA5 与 MA10 1.5、高低点抬高 2、突破 20 日高点或平台后不跌回 2</td></tr>
+    <tr><td>4 集合竞价强度</td><td class="r">10</td><td>温和高开 0.5%~3% 4、竞价成交额占日均比例 3、开盘后稳在开盘价上方 3。收盘后到次日 9:25 前按中性 5 分，9:25 后自动用当天竞价更新</td></tr>
+    <tr><td>5 盘口买卖力量</td><td class="r">10</td><td>五档委比 3、卖盘没有大额压单 2、主动买入（外盘）占比 3、回落有承接 2。挂单可能撤单，仅供参考</td></tr>
+    <tr><td>6 K线形态</td><td class="r">8</td><td>平台突破 / 看涨吞没 5、长下影线 / 回踩确认 4（取最高一项）；收在振幅上部 1.5、上影线短 1、没有冲高回落 0.5</td></tr>
+    <tr><td>7 所属板块强度</td><td class="r">8</td><td>板块涨幅排名 2、板块主力净流入 1.5、个股强于板块 1.5、有涨停龙头和跟涨梯队 1.5、连续 3 天走强 1.5</td></tr>
+    <tr><td>8 相对强弱</td><td class="r">7</td><td>今日跑赢全市场 1.5、跑赢行业 1、近 5 日跑赢市场 1.5、大盘下跌日抗跌 1.5、大盘上涨日弹性 1.5</td></tr>
+    <tr><td>9 题材与关注度</td><td class="r">6</td><td>所属行业是今日热点 2.5、近 3 天持续位列前 10 2、成交额排名（关注度）1.5。公告/政策/新闻真假需人工核实，系统不因消息加分</td></tr>
+    <tr><td>10 筹码与上方抛压</td><td class="r">5</td><td>按近 120 日成交估算筹码分布：获利盘不极端 1.5、上方 15% 以内套牢盘少 1.5、筹码集中 1、突破前高后站稳 1</td></tr>
+    <tr><td>11 尾盘强度</td><td class="r">4</td><td>最后 30 分钟保持强势 1.5（尾盘急拉降分）、没有跳水 1、收盘接近最高 1、尾盘放量价升与收盘竞价 0.5。14:30 前按中性分</td></tr>
+    <tr><td>12 风险过滤</td><td class="r">3</td><td>异常高位放量、连续大幅上涨、高位巨量长上影各扣 1；ST/退市风险、流动性不足、停牌直接淘汰。大股东减持、重大利空需人工核实</td></tr></table>
+    <p class="note" style="margin:6px 0 0">评级：≥ 80 强 · 70~80 较强 · 60~70 一般 · &lt; 60 弱。数据暂缺的项目按该项满分一半（中性分）计并标注。评分只用于缩小观察范围，不构成投资建议。</p></details>`;
 })();
 
 /* stock.js */
@@ -2999,6 +3453,7 @@ window.T1_MODEL = {"v":1,"trained":"2025-08-01~2026-08-05","feats":["今日涨�
       let gap = false;
       if (live && (n0 + add.length) > 0) { const pd = this.prevDay(q.qd); if (pd && lastD < pd) { live = null; gap = true; } }
       let proj = 1;
+      if (live && opt.project && q.qd === bjDay() && q.t && q.t < 93000) { live = null; }   // 集合竞价阶段：信号仍按上一交易日收盘计算
       if (live && opt.project && q.qd === bjDay() && q.t && q.t < 150000) {
         const hh = Math.floor(q.t / 10000), mm = Math.floor(q.t / 100) % 100, m = hh * 60 + mm;
         const el = m <= 570 ? 0 : m <= 690 ? m - 570 : m < 780 ? 120 : Math.min(240, 120 + m - 780);
@@ -3093,6 +3548,10 @@ window.T1_MODEL = {"v":1,"trained":"2025-08-01~2026-08-05","feats":["今日涨�
     const n = i => +f[i], kc = /^68[89]/.test(code), t = f[30] || '';
     const q = { price: n(3), prev: n(4), open: n(5), pct: n(32), high: n(33), low: n(34), amount: n(37) * 1e4, turnover: n(38), pe: n(39), fmcap: n(44) * 1e8, mcap: n(45) * 1e8, vr: n(49), time: t, volume: n(36) * (kc ? 1 : 100) };
     if (t.length >= 8) { q.qd = t.slice(0, 4) + '-' + t.slice(4, 6) + '-' + t.slice(6, 8); q.t = +t.slice(8, 14) || 0; }
+    // 盘口：外盘/内盘（手）、买一~买五 / 卖一~卖五挂单量（手）、涨跌停价
+    q.outer = n(7); q.inner = n(8); q.zp = n(47); q.dp = n(48);
+    const bv = [10, 12, 14, 16, 18].map(n).filter(x => x >= 0), av = [20, 22, 24, 26, 28].map(n).filter(x => x >= 0);
+    q.bidV = bv.reduce((a, b) => a + b, 0); q.askV = av.reduce((a, b) => a + b, 0); q.maxAsk = av.length ? Math.max(...av) : 0; q.maxBid = bv.length ? Math.max(...bv) : 0; q.bid1 = n(9); q.ask1 = n(19);
     if (!(q.price > 0) && q.prev > 0) { q.price = q.prev; q.pct = 0; }   // 停牌/未开盘
     return q.price > 0 ? q : null;
   };
@@ -3158,6 +3617,13 @@ window.T1_MODEL = {"v":1,"trained":"2025-08-01~2026-08-05","feats":["今日涨�
           try { await this.load(url + '&cb=' + n + '&_=' + Date.now()); } finally { try { delete window[n]; } catch { } }
           if (data == null) throw new Error('东方财富接口无数据');
           return JSON.stringify(data);
+        }
+        // 新浪：路径里的 __VAR__ 换成全局变量名，返回 变量名=([...])
+        if (/sina\.com\.cn/.test(url)) {
+          await this.load(url.replace('__VAR__', n));
+          const v = window[n]; try { delete window[n]; } catch { }
+          if (v == null) throw new Error('新浪资金流接口无数据');
+          return JSON.stringify(v);
         }
         // 腾讯K线/分时：_var=变量名
         await this.load(url + (url.includes('?') ? '&' : '?') + '_var=' + n);
@@ -3281,6 +3747,29 @@ window.T1_MODEL = {"v":1,"trained":"2025-08-01~2026-08-05","feats":["今日涨�
       const q = parseFull(code, f); if (!q) return null;
       G.live.quotes.set(code, q); G.live.qTime = new Date().toTimeString().slice(0, 5); if (q.qd && (!G.live.qDay || q.qd > G.live.qDay)) G.live.qDay = q.qd;
       return q;
+    },
+    // 新浪数据（JSONP 或文本）→ 数组
+    async sinaArr(url, max) {
+      const t = await this.fetchText(G.live.mode === 'jsonp' ? url : url.replace('__VAR__', 'gsff'), { max: max || 4000000 });
+      const a = t.indexOf('['), b = t.lastIndexOf(']'); if (a < 0 || b < a) throw new Error('资金流数据格式不对');
+      return JSON.parse(t.slice(a, b + 1));
+    },
+    // 全市场个股主力资金（新浪“实时个股资金流”）：一次读全部约 6000 只
+    async flowAll() {
+      const u = 'https://vip.stock.finance.sina.com.cn/quotes_service/api/jsonp_v2.php/__VAR__=/MoneyFlow.ssl_bkzj_ssggzj?page=1&num=8000&sort=r0_net&asc=0&bankuai=&shichang=';
+      const arr = await this.sinaArr(u), out = new Map();
+      for (const x of arr) {
+        const m = /^(sh|sz|bj)(\d{6})$/.exec(x.symbol || ''); if (!m) continue;
+        out.set(m[2], { net: +x.netamount, main: +x.r0_net, ratio: +x.r0_ratio, compass: +x.r0x_ratio, amount: +x.amount, trade: +x.trade, chg: +x.changeratio });
+      }
+      if (out.size < 1000) throw new Error('资金流数据不完整');
+      G.flow = out; G.flowAt = Date.now(); G.flowDay = bjDay(); return out;
+    },
+    // 单只股票最近几个交易日的主力资金（含连续流入天数）
+    async flowHist(code, n = 6) {
+      const u = `https://vip.stock.finance.sina.com.cn/quotes_service/api/jsonp_v2.php/__VAR__=/MoneyFlow.ssl_qsfx_zjlrqs?page=1&num=${n}&sort=opendate&asc=0&daima=${sym(code)}`;
+      const arr = await this.sinaArr(u, 20000);
+      return arr.map(x => ({ d: x.opendate, main: +x.r0_net, ratio: +x.r0_ratio, chg: +x.changeratio, cnt: +x.cnt_r0x_ratio, indNet: +x.cate_na })).filter(x => x.d);
     },
     // 分时：每分钟 价格 / 累计成交量 / 累计成交额
     async minute(code) {
